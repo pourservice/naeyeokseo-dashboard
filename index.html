@@ -894,52 +894,162 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
        ========================================================================= -->
   <div class="view" id="view-takeoff">
     <style>
-      #view-takeoff .tk-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0 12px}
-      #view-takeoff .tk-h h1{font-size:22px;margin:0}
-      #view-takeoff .tk-badge{font-size:11.5px;font-weight:700;color:#B54708;background:#FFF4E5;border:1px solid #F7D5A8;border-radius:999px;padding:2px 9px}
-      #view-takeoff .tk-drop{border:2px dashed #B8C2D0;border-radius:10px;padding:18px;text-align:center;color:#475467;cursor:pointer;background:#FAFBFC}
-      #view-takeoff .tk-drop.over{border-color:var(--accent,#2563EB);background:#EEF4FF}
-      #view-takeoff .tk-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
-      #view-takeoff .tk-lb{min-width:64px;font-weight:700;font-size:13px;color:#1c2431}
-      #view-takeoff .tk-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #D0D5DD;border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;background:#fff;user-select:none}
-      #view-takeoff .tk-chip input{width:auto;margin:0}
-      #view-takeoff .tk-chip.on{border-color:var(--accent,#2563EB);background:#EEF4FF;color:#1D4ED8;font-weight:700}
-      #view-takeoff .tk-preset{border:1px dashed #B8C2D0;background:transparent;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;color:#475467}
-      #view-takeoff table.tk-t{border-collapse:collapse;width:100%;font-size:12.5px}
-      #view-takeoff table.tk-t th,#view-takeoff table.tk-t td{border-bottom:1px solid #EAECF0;padding:4px 5px;text-align:center;white-space:nowrap}
-      #view-takeoff table.tk-t th{background:#F8FAFC;color:#475467;font-weight:700}
-      #view-takeoff table.tk-t td input.n{width:68px;text-align:right;padding:3px 5px}
-      #view-takeoff table.tk-t td input.nm{width:110px;padding:3px 5px}
-      #view-takeoff table.tk-t td input.ln{width:96px;padding:3px 5px}
-      #view-takeoff table.tk-t tr.off td{opacity:.42}
-      #view-takeoff table.tk-t td.off{background:#F2F4F7;opacity:.5}
-      #view-takeoff table.tk-t tfoot td{font-weight:800;background:#F8FAFC}
-      #view-takeoff .tk-note{font-size:12px;color:#667085;line-height:1.6}
-      #view-takeoff .tk-send{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#F1F6F9;border:1px solid #D8DEE6;border-radius:10px;padding:12px 14px}
-      #view-takeoff .tk-map{font-size:12.5px;color:#394867;line-height:1.7}
-      #view-takeoff .tk-map b{color:#1c2431}
+      #view-takeoff{--tk-ink:#0F172A;--tk-sub:#64748B;--tk-line:#E2E8F0;--tk-soft:#F8FAFC;--tk-blue:#2563EB;--tk-blue-50:#EFF6FF;--tk-blue-100:#DBEAFE;
+        --tk-red:#DC2626;--tk-red-50:#FEF2F2;--tk-sky:#0284C7;--tk-sky-50:#F0F9FF;--tk-green:#16A34A;--tk-green-50:#F0FDF4;--tk-amber:#CA8A04;--tk-amber-50:#FEFCE8;}
+      #view-takeoff *{box-sizing:border-box}
+      /* 머리 카드 */
+      #view-takeoff .tk-hero{background:#fff;border:1px solid var(--tk-line);border-radius:12px;padding:24px 26px;margin-bottom:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+      #view-takeoff .tk-eyebrow{font-size:12px;font-weight:700;color:var(--tk-blue);letter-spacing:.4px;display:flex;align-items:center;gap:8px}
+      #view-takeoff .tk-eyebrow .pill{font-size:11px;font-weight:700;color:#B45309;background:#FFFBEB;border:1px solid #FDE68A;border-radius:999px;padding:1px 8px;letter-spacing:0}
+      #view-takeoff .tk-hero h1{font-size:24px;margin:6px 0 4px;color:var(--tk-ink);letter-spacing:-.4px}
+      #view-takeoff .tk-hero p{color:var(--tk-sub);font-size:13.5px;margin:0}
+      #view-takeoff .tk-kpis{display:flex;gap:10px}
+      #view-takeoff .tk-kpi{background:var(--tk-soft);border:1px solid var(--tk-line);border-radius:10px;padding:10px 16px;min-width:104px}
+      #view-takeoff .tk-kpi i{font-style:normal;font-size:11.5px;color:var(--tk-sub);display:block}
+      #view-takeoff .tk-kpi b{font-size:20px;color:var(--tk-ink);font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+      #view-takeoff .tk-kpi b small{font-size:12px;font-weight:600;color:var(--tk-sub);margin-left:2px}
+      #view-takeoff .tk-steps{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+      #view-takeoff .tk-step{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--tk-line);background:#fff;cursor:pointer;font:inherit;text-align:left;color:var(--tk-sub);transition:border-color .15s,background .15s}
+      #view-takeoff .tk-step:hover{border-color:#BFDBFE;background:var(--tk-blue-50)}
+      #view-takeoff .tk-step .n{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;background:var(--tk-soft);border:1px solid var(--tk-line);color:var(--tk-sub);flex-shrink:0}
+      #view-takeoff .tk-step b{display:block;font-size:13px;color:var(--tk-ink)}
+      #view-takeoff .tk-step span{font-size:11.5px}
+      #view-takeoff .tk-step.done .n{background:var(--tk-blue);border-color:var(--tk-blue);color:#fff}
+      #view-takeoff .tk-step.now{border-color:var(--tk-blue);box-shadow:0 0 0 3px var(--tk-blue-100)}
+      /* 카드 */
+      #view-takeoff .tk-card{background:#fff;border:1px solid var(--tk-line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+      #view-takeoff .tk-card-h{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--tk-line)}
+      #view-takeoff .tk-ico{width:38px;height:38px;border-radius:10px;background:var(--tk-blue-50);color:var(--tk-blue);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+      #view-takeoff .tk-ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      #view-takeoff .tk-card-h h3{font-size:15.5px;margin:0;color:var(--tk-ink)}
+      #view-takeoff .tk-card-h p{font-size:12.5px;color:var(--tk-sub);margin:1px 0 0}
+      #view-takeoff .tk-card-h .tk-act{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+      #view-takeoff .tk-card-b{padding:18px 22px}
+      #view-takeoff .tk-btn{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--tk-line);background:#fff;color:#334155;border-radius:8px;padding:6px 12px;cursor:pointer}
+      #view-takeoff .tk-btn:hover{border-color:#CBD5E1;background:var(--tk-soft)}
+      /* ① 자료 */
+      #view-takeoff .tk-drop{border:1.5px dashed #CBD5E1;border-radius:12px;padding:26px 18px;text-align:center;cursor:pointer;background:linear-gradient(180deg,#FBFDFF,#F8FAFC);transition:all .15s}
+      #view-takeoff .tk-drop:hover,#view-takeoff .tk-drop.over{border-color:var(--tk-blue);background:var(--tk-blue-50)}
+      #view-takeoff .tk-drop .up{width:46px;height:46px;border-radius:50%;background:#fff;border:1px solid var(--tk-line);display:inline-flex;align-items:center;justify-content:center;color:var(--tk-blue);margin-bottom:8px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+      #view-takeoff .tk-drop .up svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      #view-takeoff .tk-drop .t1{font-weight:700;color:var(--tk-ink);font-size:14.5px}
+      #view-takeoff .tk-drop .t1 u{color:var(--tk-blue);text-decoration:none}
+      #view-takeoff .tk-types{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+      #view-takeoff .tk-type{font-size:11.5px;font-weight:600;color:#475569;background:#fff;border:1px solid var(--tk-line);border-radius:6px;padding:2px 8px}
+      #view-takeoff .tk-type.soon{color:#94A3B8;border-style:dashed}
+      #view-takeoff .tk-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--tk-line);border-radius:10px;margin-top:8px;background:#fff}
+      #view-takeoff .tk-file .fi{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;flex-shrink:0}
+      #view-takeoff .tk-file .fn{font-weight:700;font-size:13px;color:var(--tk-ink)}
+      #view-takeoff .tk-file .fm{font-size:12px;color:var(--tk-sub)}
+      #view-takeoff .tk-file .st{margin-left:auto;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px}
+      #view-takeoff .st.ok{color:#15803D;background:var(--tk-green-50);border:1px solid #BBF7D0}
+      #view-takeoff .st.warn{color:#B45309;background:#FFFBEB;border:1px solid #FDE68A}
+      /* ② 선택 */
+      #view-takeoff .tk-presets{display:inline-flex;background:var(--tk-soft);border:1px solid var(--tk-line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+      #view-takeoff .tk-presets button{font:inherit;font-size:12.5px;font-weight:600;border:0;background:transparent;color:#475569;border-radius:7px;padding:6px 12px;cursor:pointer}
+      #view-takeoff .tk-presets button.on{background:#fff;color:var(--tk-blue);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+      #view-takeoff .tk-presets button:hover{color:var(--tk-ink)}
+      #view-takeoff .tk-srow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-top:1px dashed var(--tk-line)}
+      #view-takeoff .tk-srow:first-child{border-top:0;padding-top:0}
+      #view-takeoff .tk-srow .lb{font-size:12.5px;font-weight:700;color:#475569}
+      #view-takeoff .tk-srow .lb small{display:block;font-weight:500;color:#94A3B8;font-size:11px}
+      #view-takeoff .tk-opts{display:flex;gap:6px;flex-wrap:wrap}
+      #view-takeoff .tk-opt{position:relative;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--tk-line);border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;color:#334155;background:#fff;cursor:pointer;user-select:none;transition:all .12s}
+      #view-takeoff .tk-opt input{position:absolute;opacity:0;pointer-events:none}
+      #view-takeoff .tk-opt .dot{width:9px;height:9px;border-radius:3px;background:var(--c,#94A3B8);opacity:.35}
+      #view-takeoff .tk-opt:hover{border-color:#CBD5E1}
+      #view-takeoff .tk-opt.on{border-color:var(--c,var(--tk-blue));background:var(--bg,var(--tk-blue-50));color:var(--tk-ink)}
+      #view-takeoff .tk-opt.on .dot{opacity:1}
+      #view-takeoff .tk-opt .ck{width:15px;height:15px;border-radius:4px;border:1.5px solid #CBD5E1;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#fff}
+      #view-takeoff .tk-opt.on .ck{background:var(--c,var(--tk-blue));border-color:var(--c,var(--tk-blue))}
+      #view-takeoff .tk-opt.dong{font-weight:700}
+      #view-takeoff .tk-opt .x{font-size:11px;font-weight:700;color:var(--tk-blue);background:var(--tk-blue-50);border-radius:5px;padding:0 5px}
+      #view-takeoff .tk-link{font:inherit;font-size:12px;font-weight:600;border:0;background:none;color:var(--tk-blue);cursor:pointer;padding:4px 6px}
+      #view-takeoff .tk-tip{font-size:12px;color:var(--tk-sub);line-height:1.7;margin-top:10px;background:var(--tk-soft);border-radius:8px;padding:8px 12px}
+      /* ③ 표 */
+      #view-takeoff .tk-tw{overflow-x:auto}
+      #view-takeoff table.tk-t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+      #view-takeoff table.tk-t th{font-size:11.5px;font-weight:700;color:#475569;background:var(--tk-soft);padding:7px 6px;border-bottom:1px solid var(--tk-line);white-space:nowrap;text-align:center}
+      #view-takeoff table.tk-t th.fam{border-top:3px solid var(--c);color:var(--tk-ink);font-size:12.5px;background:var(--bg)}
+      #view-takeoff table.tk-t th.sub{background:var(--bg);color:#64748B;font-weight:600}
+      #view-takeoff table.tk-t td{padding:5px 6px;border-bottom:1px solid #F1F5F9;text-align:center;white-space:nowrap}
+      #view-takeoff table.tk-t tbody tr:hover td{background:#FBFDFF}
+      #view-takeoff table.tk-t input{font:inherit;border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;color:var(--tk-ink);outline:none}
+      #view-takeoff table.tk-t input:hover{border-color:var(--tk-line);background:#fff}
+      #view-takeoff table.tk-t input:focus{border-color:var(--tk-blue);background:#fff;box-shadow:0 0 0 3px var(--tk-blue-100)}
+      #view-takeoff table.tk-t input.n{width:74px;text-align:right;font-variant-numeric:tabular-nums}
+      #view-takeoff table.tk-t input.nm{width:120px;font-weight:700}
+      #view-takeoff table.tk-t input.ln{width:100px}
+      #view-takeoff table.tk-t input[type=checkbox]{width:16px;height:16px;accent-color:var(--tk-blue)}
+      #view-takeoff table.tk-t tr.off td{opacity:.4}
+      #view-takeoff table.tk-t .offc{opacity:.32}
+      #view-takeoff table.tk-t tfoot td{font-weight:800;color:var(--tk-ink);background:var(--tk-soft);border-top:1px solid var(--tk-line);border-bottom:0;font-variant-numeric:tabular-nums;padding:9px 6px}
+      #view-takeoff .tk-mul{font-size:11px;font-weight:800;color:var(--tk-blue);background:var(--tk-blue-50);border-radius:5px;padding:1px 5px}
+      #view-takeoff .tk-src{font-size:11.5px;color:#94A3B8;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+      #view-takeoff .tk-del{border:0;background:none;color:#CBD5E1;cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px}
+      #view-takeoff .tk-del:hover{color:var(--tk-red);background:var(--tk-red-50)}
+      #view-takeoff .tk-empty{padding:30px;text-align:center;color:var(--tk-sub);font-size:13px}
+      /* ④ 보내기 */
+      #view-takeoff .tk-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+      #view-takeoff .tk-tile{border:1px solid var(--tk-line);border-radius:12px;padding:14px 16px;background:#fff;position:relative;overflow:hidden}
+      #view-takeoff .tk-tile:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+      #view-takeoff .tk-tile .to{font-size:12px;color:var(--tk-sub);display:flex;align-items:center;gap:6px}
+      #view-takeoff .tk-tile .to b{color:var(--tk-ink)}
+      #view-takeoff .tk-tile .big{font-size:26px;font-weight:800;color:var(--tk-ink);letter-spacing:-.6px;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+      #view-takeoff .tk-tile .big small{font-size:13px;font-weight:700;color:var(--tk-sub);margin-left:3px}
+      #view-takeoff .tk-tile .al{font-size:12px;color:var(--tk-sub);font-variant-numeric:tabular-nums}
+      #view-takeoff .tk-go{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;border-radius:12px;background:linear-gradient(90deg,#EFF6FF,#F8FAFC);border:1px solid #DBEAFE}
+      #view-takeoff .tk-go .gbtn{font:inherit;font-size:14.5px;font-weight:800;border:0;border-radius:10px;padding:11px 22px;background:var(--tk-blue);color:#fff;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,.25);display:inline-flex;align-items:center;gap:8px}
+      #view-takeoff .tk-go .gbtn:hover{background:#1D4ED8}
+      #view-takeoff .tk-go .gbtn:disabled{background:#94A3B8;box-shadow:none;cursor:default}
+      #view-takeoff .tk-go .gt{font-size:12.5px;color:#334155;line-height:1.6}
+      #view-takeoff .tk-go .gt b{color:var(--tk-ink)}
+      #view-takeoff .tk-warn{margin-top:12px;font-size:12px;color:#64748B;display:flex;gap:8px;align-items:flex-start}
+      @media (max-width:900px){ #view-takeoff .tk-hero{grid-template-columns:1fr} #view-takeoff .tk-steps{grid-template-columns:repeat(2,1fr)} #view-takeoff .tk-srow{grid-template-columns:1fr;gap:6px} }
     </style>
-    <div class="tk-h"><h1>물량산출</h1><span class="tk-badge">초안 · 내역서 앞 단계</span>
-      <span class="tk-note">도면 자료에서 동별 면적(A)·둘레(L)를 모아, 필요한 것만 골라 <b>컨설팅 내역서 동별 입력</b>으로 보냅니다.</span></div>
 
-    <div class="section-label"><span class="bar"></span>① 자료 올리기</div>
-    <div class="panel">
-      <div class="tk-drop" id="tkDrop" onclick="tkPick()">여기로 파일을 끌어다 놓거나 눌러서 고르세요<br>
-        <span class="tk-note">CAD(.dwg·.dxf, 색상 면적산출표) · 글자 있는 PDF · <b>클릭산출 결과 CSV</b> · 도면 사진(미리보기)</span></div>
-      <input id="tkFile" type="file" multiple accept=".dwg,.dxf,.pdf,.csv,.jpg,.jpeg,.png" style="display:none" onchange="tkReadFiles(this.files)">
-      <div id="tkFiles" style="margin-top:8px;"></div>
-      <div class="tk-row" style="margin-top:6px;"><button class="btn sm ghost" onclick="tkAddRow()">＋ 동 직접 추가</button><button class="btn sm ghost" onclick="tkClear()">모두 지우기</button>
-        <span class="tk-note">사진·스캔 PDF는 아직 자동 판독 전이라 <b>클릭산출</b> 도구로 산출 → CSV 저장 → 여기 올리기</span></div>
+    <div class="tk-hero">
+      <div>
+        <div class="tk-eyebrow">STEP 0 · 내역서 앞 단계 <span class="pill">초안</span></div>
+        <h1>물량산출</h1>
+        <p>도면 자료에서 동별 면적·둘레를 모으고, 필요한 공종만 골라 컨설팅 내역서로 바로 보냅니다.</p>
+      </div>
+      <div class="tk-kpis" id="tkKpis"></div>
+      <div class="tk-steps" id="tkSteps"></div>
     </div>
 
-    <div class="section-label"><span class="bar"></span>② 무엇을 구할지 선택 <span class="note">— 체크·버튼만</span></div>
-    <div class="panel" id="tkSel"></div>
+    <div class="tk-card" id="tkCard1">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/></svg></div>
+        <div><h3>자료 올리기</h3><p>CAD 면적산출표·PDF·클릭산출 결과를 읽어 동별로 정리해요</p></div>
+        <div class="tk-act"><button class="tk-btn" onclick="tkAddRow()">＋ 동 직접 추가</button><button class="tk-btn" onclick="tkClear()">초기화</button></div></div>
+      <div class="tk-card-b">
+        <div class="tk-drop" id="tkDrop" onclick="tkPick()">
+          <div class="up"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg></div>
+          <div class="t1">파일을 끌어다 놓거나 <u>눌러서 선택</u></div>
+          <div class="tk-types"><span class="tk-type">DWG · DXF</span><span class="tk-type">PDF (글자 있는)</span><span class="tk-type">클릭산출 CSV</span><span class="tk-type soon">사진 · 스캔 PDF — 자동 판독 준비 중</span></div>
+        </div>
+        <input id="tkFile" type="file" multiple accept=".dwg,.dxf,.pdf,.csv,.jpg,.jpeg,.png" style="display:none" onchange="tkReadFiles(this.files)">
+        <div id="tkFiles"></div>
+      </div>
+    </div>
 
-    <div class="section-label"><span class="bar"></span>③ 동별 산출 결과 <span class="note">— 숫자는 직접 고칠 수 있어요 (A=면적 ㎡, L=둘레 m)</span></div>
-    <div class="panel"><div style="overflow-x:auto;" id="tkTable"></div></div>
+    <div class="tk-card" id="tkCard2">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
+        <div><h3>무엇을 구할지 선택</h3><p>체크와 버튼만 — 끈 항목은 내역서로 넘어가지 않아요</p></div></div>
+      <div class="tk-card-b" id="tkSel"></div>
+    </div>
 
-    <div class="section-label"><span class="bar"></span>④ 검토 → 내역서로</div>
-    <div class="panel" id="tkSendBox"></div>
+    <div class="tk-card" id="tkCard3">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></div>
+        <div><h3>동별 산출 결과</h3><p>A = 면적(㎡) · L = 둘레(m) · 숫자를 눌러 바로 고칠 수 있어요</p></div></div>
+      <div class="tk-tw" id="tkTable"></div>
+    </div>
+
+    <div class="tk-card" id="tkCard4">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></div>
+        <div><h3>검토 → 내역서로 보내기</h3><p>내역서 동별 입력의 어느 칸으로 얼마가 들어가는지 확인하세요</p></div></div>
+      <div class="tk-card-b" id="tkSendBox"></div>
+    </div>
   </div>
 
   <div class="view" id="view-estimate">
@@ -9880,44 +9990,8 @@ function tkSetSel(k,v){ if(k in TK.sel.items) TK.sel.items[k]=!!v; else TK.sel[k
 function tkRoofPick(w,on){ if(on){ TK.sel.roofWork=w; TK.sel.items.roof=true; } else if(TK.sel.roofWork===w){ TK.sel.items.roof=false; } tkSave(); tkRender(); }
 window.tkRoofPick=tkRoofPick;
 function tkTowerWork(){ var s=TK.sel; if(s.towerTo!=='auto') return s.towerTo; if(s.items.roof) return s.roofWork; return s.floorWork==='pvc'?'pvc':'dual'; }
-function tkChip(on,label,js,radio){ return '<label class="tk-chip'+(on?' on':'')+'"><input type="'+(radio?'radio':'checkbox')+'" '+(on?'checked':'')+' onchange="'+js+'">'+label+'</label>'; }
-function tkRenderSel(){
-  var host=document.getElementById('tkSel'); if(!host) return; var s=TK.sel, it=s.items;
-  var floorW=[['dual','슬라브'],['drain','배수로'],['pvc','PVC']].map(function(o){ return tkChip(s.floorWork===o[0],o[1],"tkSetSel('floorWork','"+o[0]+"')",1); }).join('');
-  var towW=[['dual','슬라브 (기본)'],['auto','지붕재와 같은 공종'],['shingle','싱글'],['metal','금속기와']].map(function(o){ return tkChip(s.towerTo===o[0],o[1],"tkSetSel('towerTo','"+o[0]+"')",1); }).join('');
-  var roofChips=[['shingle','싱글'],['metal','금속기와']].map(function(o){ return tkChip(!!it.roof&&s.roofWork===o[0],o[1],"tkRoofPick('"+o[0]+"',this.checked)"); }).join('');
-  var items=roofChips+[['floor','슬라브·배수로 (평지붕)'],['tower','옥탑'],['shelter','대피소 (바닥 칸에 더함)']].map(function(o){ return tkChip(!!it[o[0]],o[1],"tkSetSel('"+o[0]+"',this.checked)"); }).join('');
-  var inc=TK.groups.filter(function(g){return g.on;}).length;
-  var dongs=TK.groups.length? TK.groups.map(function(g,i){ return tkChip(g.on,tkEsc(g.name||('(이름 없음 '+(i+1)+')'))+(g.lines?' <span style="font-weight:400;color:#667085">'+tkEsc(g.lines)+'</span>':''),'tkSet('+i+",'on',0,this.checked)"); }).join('') : '<span class="tk-note">① 자료를 올리면 동이 자동으로 나와요</span>';
-  host.innerHTML=
-     '<div class="tk-row"><span class="tk-lb">빠른 선택</span><button class="tk-preset" onclick="tkPreset(\'all\')">지붕 전체</button><button class="tk-preset" onclick="tkPreset(\'gable\')">박공(경사)지붕만</button><button class="tk-preset" onclick="tkPreset(\'drain\')">배수로만</button><button class="tk-preset" onclick="tkPreset(\'tower\')">옥탑만</button></div>'
-    +'<div class="tk-row"><span class="tk-lb">항목</span>'+items+'</div>'
-    +'<div class="tk-row"><span class="tk-lb">바닥</span>'+floorW+'</div>'
-    +'<div class="tk-row"><span class="tk-lb">옥탑 칸</span>'+towW+'</div>'
-    +'<div class="tk-row"><span class="tk-lb">동 <span style="font-weight:400;color:#667085">'+inc+'/'+TK.groups.length+'</span></span>'+dongs
-      +(TK.groups.length?'<button class="tk-preset" onclick="tkAll(true)">전체</button><button class="tk-preset" onclick="tkAll(false)">전체 해제</button><button class="tk-preset" onclick="tkMergeSame();tkSave();tkRender()" title="면적·둘레가 같은 동을 한 칸으로 (예: 101동, 104동 → 내역서에서 2개 동으로 곱함)">같은 형끼리 묶기</button>':'')+'</div>'
-    +'<div class="tk-note">· 일부 <b>라인만</b> 셀 때는 ③ 표의 「라인」 칸에 적어 주세요 (예: 1·2·3라인) — 내역서 동 이름 뒤에 붙어요.<br>· 공종·항목에서 끈 칸은 ③ 표에서 흐리게 보이고 내역서로 안 넘어가요.</div>';
-}
-
 /* ---------- ③ 표 ---------- */
 function tkColOn(k){ var it=TK.sel.items; if(k==='roof') return it.roof; if(k==='tower') return it.tower; if(k==='shelter') return it.shelter; if(k==='drain') return it.floor && TK.sel.floorWork==='drain'; if(k==='slab') return it.floor && TK.sel.floorWork!=='drain'; return true; }
-function tkRenderTable(){
-  var host=document.getElementById('tkTable'); if(!host) return;
-  if(!TK.groups.length){ host.innerHTML='<div class="tk-note" style="padding:10px;">아직 동이 없어요. ①에서 자료를 올리거나 「＋ 동 직접 추가」를 누르세요.</div>'; return; }
-  var head='<tr><th rowspan="2">포함</th><th rowspan="2">동</th><th rowspan="2">라인</th>'+TK_KEYS.map(function(k){ return '<th colspan="2"'+(tkColOn(k)?'':' class="off"')+'>'+(k==='roof'?TK_WORK_LBL[TK.sel.roofWork]:TK_LABEL[k])+'</th>'; }).join('')+'<th rowspan="2">출처</th><th rowspan="2"></th></tr>'
-    +'<tr>'+TK_KEYS.map(function(k){ var c=tkColOn(k)?'':' class="off"'; return '<th'+c+'>A</th><th'+c+'>L</th>'; }).join('')+'</tr>';
-  var tot=tkBlankV();
-  var body=TK.groups.map(function(g,i){ var dc=(typeof dongCount==='function')?dongCount({name:g.name}):1;
-    if(g.on) TK_KEYS.forEach(function(k){ tot[k].A+=g.v[k].A*dc; tot[k].L+=g.v[k].L*dc; });
-    return '<tr'+(g.on?'':' class="off"')+'><td><input type="checkbox" style="width:auto" '+(g.on?'checked':'')+' onchange="tkSet('+i+",'on',0,this.checked);tkRenderSel()\"></td>"
-      +'<td><input class="nm" value="'+tkEsc(g.name)+'" placeholder="예: 101동" onchange="tkSet('+i+",'name',0,this.value);tkRenderSel()\">"+(dc>1?' <span class="tk-note">×'+dc+'</span>':'')+'</td>'
-      +'<td><input class="ln" value="'+tkEsc(g.lines)+'" placeholder="전체" onchange="tkSet('+i+",'lines',0,this.value);tkRenderSel()\"></td>"
-      +TK_KEYS.map(function(k){ var c=tkColOn(k)?'':' class="off"'; return '<td'+c+'><input class="n" value="'+(g.v[k].A||'')+'" onchange="tkSet('+i+",'"+k+"','A',this.value)\"></td><td"+c+'><input class="n" value="'+(g.v[k].L||'')+'" onchange="tkSet('+i+",'"+k+"','L',this.value)\"></td>"; }).join('')
-      +'<td class="tk-note" title="'+tkEsc(g.src)+'">'+tkEsc(String(g.src||'').slice(0,18))+'</td><td><button class="btn xs ghost" onclick="tkDel('+i+')" title="이 동 지우기">✕</button></td></tr>'; }).join('');
-  var foot='<tr><td colspan="3">포함 합계 (동 수 곱함)</td>'+TK_KEYS.map(function(k){ var c=tkColOn(k)?'':' class="off"'; return '<td'+c+'>'+won2(tot[k].A)+'</td><td'+c+'>'+won2(tot[k].L)+'</td>'; }).join('')+'<td colspan="2"></td></tr>';
-  host.innerHTML='<table class="tk-t"><thead>'+head+'</thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table>';
-}
-
 /* ---------- ④ 보내기 ---------- */
 var TK_WORK_LBL={shingle:'싱글',metal:'금속기와',dual:'슬라브',drain:'배수로',pvc:'PVC'};
 function tkBuildGroups(){
@@ -9933,21 +10007,6 @@ function tkBuildGroups(){
     return {name:nm, nums:nums, cells:cells}; }).filter(function(g){ return Object.keys(g.cells).length; });
 }
 function tkCalc(work,A,L,roof){ var f=AREA_FORMULA[work]||{perim:0,mult:1}; var pm=(roof&&f.roofPerim!=null)?f.roofPerim:f.perim; var ml=(work==='drain')?1:(roof?(f.roofMult!=null?f.roofMult:(f.mult||1)):(f.mult||1)); return (A+L*num(pm))*num(ml||1); }
-function tkRenderSend(){
-  var host=document.getElementById('tkSendBox'); if(!host) return;
-  var G=tkBuildGroups(), s=TK.sel, tw=tkTowerWork(), fw=s.floorWork;
-  var sum={red:{A:0,L:0,c:0},blue:{A:0,L:0,c:0},green:{A:0,L:0,c:0}};
-  G.forEach(function(g){ var dc=(typeof dongCount==='function')?dongCount({name:g.name}):1; ['red','blue','green'].forEach(function(f){ var c=g.cells[f]; if(!c) return; sum[f].A+=c.area*dc; sum[f].L+=c.perim*dc; }); });
-  sum.red.c=tkCalc(s.roofWork,sum.red.A,sum.red.L,false); sum.blue.c=tkCalc(fw,sum.blue.A,sum.blue.L,false); sum.green.c=tkCalc(tw,sum.green.A,sum.green.L,true);
-  var line=function(on,icon,from,to,t){ return on?('<div>'+icon+' '+from+' → <b>'+to+'</b> · A '+won2(t.A)+'㎡ · L '+won2(t.L)+'m → 내역서 계산면적 약 <b>'+won2(t.c)+'㎡</b></div>'):''; };
-  var map=line(s.items.roof,'🟥',TK_WORK_LBL[s.roofWork],'동별 입력 「'+TK_WORK_LBL[s.roofWork]+'」 옥상',sum.red)
-    +line(s.items.floor||s.items.shelter,'🟦',(fw==='drain'?'배수로':'슬라브')+(s.items.shelter?'+대피소':''),'「'+TK_WORK_LBL[fw]+'」 옥상',sum.blue)
-    +line(s.items.tower,'🟩','옥탑','「'+TK_WORK_LBL[tw]+'」 옥탑 칸',sum.green);
-  host.innerHTML='<div class="tk-map">'+(G.length?map:'<span class="tk-note">보낼 값이 없어요 — 동 포함·항목 선택을 확인하세요.</span>')+'</div>'
-    +'<div class="tk-send" style="margin-top:10px;"><button class="btn" onclick="tkSend()" '+(G.length?'':'disabled')+'>내역서로 보내기 →</button>'
-    +'<span class="tk-note">동 '+G.length+'칸 · 기존 「📐 캐드/PDF로 자동입력」과 같은 방식으로 채워요 (동 번호가 맞으면 그 동에, 없으면 순서대로). 이 도면에 없는 공종 칸은 비워지고 사용 해제돼요.</span></div>'
-    +'<div class="tk-note" style="margin-top:10px;">보낸 뒤 <b>④ 물량검증</b>에서 다른 근거(정답 CAD·위성 면적)와 비교할 수 있어요. 물량산출에서 쓴 같은 CAD로 검증하면 같은 숫자끼리 비교하게 되니 주의.</div>';
-}
 function tkSend(){
   var G=tkBuildGroups(); if(!G.length){ alert('보낼 값이 없어요.'); return; }
   var had=buildings.some(function(b){ return categories.some(function(c){ return areaEff(b,c.id)>0; }); });
@@ -9958,17 +10017,96 @@ function tkSend(){
   estMap.green=present.green?{work:tkTowerWork(),roof:true}:null;
   estState={name:'물량산출 '+(TK.files.map(function(f){return f.name;}).join(', ')||'직접 입력'), groups:G};
   try{ estFill(); }catch(e){ console.error('tkSend',e); alert('보내기 실패: '+(e.message||e)); return; }
-  showView('estimate'); try{ var el=document.getElementById('estCadBox'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+  TK.sent=true; showView('estimate'); try{ var el=document.getElementById('estCadBox'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
   try{ toast('물량산출 → 내역서 동별 입력 '+G.length+'칸 보냈어요'); }catch(e){}
 }
 
-/* ---------- 그리기 ---------- */
+/* ---------- 화면 디자인 (v9.11 초안 2차) ---------- */
+var TK_FAM={roof:['#DC2626','#FEF2F2'], slab:['#0284C7','#F0F9FF'], drain:['#2563EB','#EFF6FF'], pvc:['#0284C7','#F0F9FF'], tower:['#16A34A','#F0FDF4'], shelter:['#CA8A04','#FEFCE8'], base:['#2563EB','#EFF6FF']};
+function tkOpt(on,label,js,fam,extra){ var c=TK_FAM[fam||'base']; return '<label class="tk-opt'+(on?' on':'')+(extra||'')+'" style="--c:'+c[0]+';--bg:'+c[1]+'"><input type="checkbox" '+(on?'checked':'')+' onchange="'+js+'"><span class="ck">'+(on?'✓':'')+'</span>'+label+'</label>'; }
+function tkChip(on,label,js){ return tkOpt(on,label,js); }
+function tkFloorPick(w,on){ if(on){ TK.sel.floorWork=w; TK.sel.items.floor=true; } else if(TK.sel.floorWork===w){ TK.sel.items.floor=false; } tkSave(); tkRender(); }
+function tkTowerPick(to,on){ if(on){ TK.sel.towerTo=to; TK.sel.items.tower=true; } else if(TK.sel.towerTo===to){ TK.sel.items.tower=false; } tkSave(); tkRender(); }
+window.tkFloorPick=tkFloorPick; window.tkTowerPick=tkTowerPick;
+function tkPresetNow(){ var it=TK.sel.items; for(var p in TK_PRESETS){ var s=TK_PRESETS[p]; if(['roof','floor','tower','shelter'].every(function(k){ return !!s[k]===!!it[k]; }) && (p!=='drain'||TK.sel.floorWork==='drain')) return p; } return ''; }
+function tkRenderSel(){
+  var host=document.getElementById('tkSel'); if(!host) return; var s=TK.sel, it=s.items, pn=tkPresetNow();
+  var presets=[['all','지붕 전체'],['gable','경사지붕만'],['drain','배수로만'],['tower','옥탑만']].map(function(o){ return '<button class="'+(pn===o[0]?'on':'')+'" onclick="tkPreset(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('');
+  var roof=[['shingle','싱글'],['metal','금속기와']].map(function(o){ return tkOpt(!!it.roof&&s.roofWork===o[0],o[1],"tkRoofPick('"+o[0]+"',this.checked)",'roof'); }).join('');
+  var floor=[['dual','슬라브','slab'],['drain','배수로','drain'],['pvc','PVC','pvc']].map(function(o){ return tkOpt(!!it.floor&&s.floorWork===o[0],o[1],"tkFloorPick('"+o[0]+"',this.checked)",o[2]); }).join('');
+  var tower=[['dual','슬라브 옥탑 칸'],['auto','지붕재와 같은 옥탑 칸']].map(function(o){ return tkOpt(!!it.tower&&s.towerTo===o[0],o[1],"tkTowerPick('"+o[0]+"',this.checked)",'tower'); }).join('');
+  var shelter=tkOpt(!!it.shelter,'평지붕 칸에 더하기',"tkSetSel('shelter',this.checked)",'shelter');
+  var nOn=0; TK.groups.forEach(function(g){ if(g.on) nOn+=dongCount({name:g.name}); });
+  var dongs=TK.groups.length? TK.groups.map(function(g,i){ var dc=dongCount({name:g.name}); return tkOpt(g.on,tkEsc(g.name||('이름 없음 '+(i+1)))+(g.lines?' <span style="font-weight:500;color:#64748B">'+tkEsc(g.lines)+'</span>':'')+(dc>1?' <span class="x">×'+dc+'</span>':''),'tkSet('+i+",'on',0,this.checked);tkRender()",'base',' dong'); }).join('')
+      +'<button class="tk-link" onclick="tkAll(true)">전체</button><button class="tk-link" onclick="tkAll(false)">해제</button><button class="tk-link" onclick="tkMergeSame();tkSave();tkRender()" title="면적·둘레가 같은 동을 한 칸으로 — 내역서에서 동 수만큼 곱해요">같은 형끼리 묶기</button>'
+    : '<span style="font-size:12.5px;color:#94A3B8">자료를 올리면 동이 자동으로 나와요</span>';
+  var row=function(lb,sub,body){ return '<div class="tk-srow"><div class="lb">'+lb+(sub?'<small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
+  host.innerHTML=row('빠른 선택','','<div class="tk-presets">'+presets+'</div>')
+    +row('경사지붕','지붕재',roof)
+    +row('평지붕','바닥',floor)
+    +row('옥탑','',tower)
+    +row('대피소','',shelter)
+    +row('동',nOn+'개동 포함',dongs)
+    +'<div class="tk-tip">💡 같은 줄에서 하나만 고를 수 있어요. 켜진 것을 다시 누르면 꺼져요 · 일부 <b>라인만</b> 셀 때는 아래 표 「라인」 칸에 적으면 내역서 동 이름 뒤에 붙어요 (예: 208동 1·2·3라인)</div>';
+}
+function tkRenderTable(){
+  var host=document.getElementById('tkTable'); if(!host) return;
+  if(!TK.groups.length){ host.innerHTML='<div class="tk-empty">아직 동이 없어요 — 위에서 자료를 올리거나 「＋ 동 직접 추가」를 누르세요.</div>'; return; }
+  var famOf={roof:'roof',slab:'slab',drain:'drain',tower:'tower',shelter:'shelter'};
+  var lbl=function(k){ return k==='roof'?TK_WORK_LBL[TK.sel.roofWork]:(k==='slab'&&TK.sel.floorWork==='pvc'?'PVC':TK_LABEL[k]); };
+  var st=function(k){ var c=TK_FAM[famOf[k]]; return ' style="--c:'+c[0]+';--bg:'+c[1]+'"'; };
+  var head='<tr><th rowspan="2" style="width:44px">포함</th><th rowspan="2" style="text-align:left">동</th><th rowspan="2" style="text-align:left">라인</th>'
+    +TK_KEYS.map(function(k){ return '<th colspan="2" class="fam'+(tkColOn(k)?'':' offc')+'"'+st(k)+'>'+lbl(k)+'</th>'; }).join('')+'<th rowspan="2">출처</th><th rowspan="2"></th></tr>'
+    +'<tr>'+TK_KEYS.map(function(k){ var c=' class="sub'+(tkColOn(k)?'':' offc')+'"'+st(k); return '<th'+c+'>A ㎡</th><th'+c+'>L m</th>'; }).join('')+'</tr>';
+  var tot=tkBlankV();
+  var body=TK.groups.map(function(g,i){ var dc=dongCount({name:g.name});
+    if(g.on) TK_KEYS.forEach(function(k){ tot[k].A+=g.v[k].A*dc; tot[k].L+=g.v[k].L*dc; });
+    return '<tr'+(g.on?'':' class="off"')+'><td><input type="checkbox" '+(g.on?'checked':'')+' onchange="tkSet('+i+",'on',0,this.checked);tkRender()\"></td>"
+      +'<td style="text-align:left"><input class="nm" value="'+tkEsc(g.name)+'" placeholder="101동" onchange="tkSet('+i+",'name',0,this.value);tkRender()\">"+(dc>1?' <span class="tk-mul">×'+dc+'</span>':'')+'</td>'
+      +'<td style="text-align:left"><input class="ln" value="'+tkEsc(g.lines)+'" placeholder="전체" onchange="tkSet('+i+",'lines',0,this.value);tkRender()\"></td>"
+      +TK_KEYS.map(function(k){ var c=tkColOn(k)?'':' class="offc"'; return '<td'+c+'><input class="n" value="'+(g.v[k].A||'')+'" placeholder="–" onchange="tkSet('+i+",'"+k+"','A',this.value);tkRenderHead()\"></td><td"+c+'><input class="n" value="'+(g.v[k].L||'')+'" placeholder="–" onchange="tkSet('+i+",'"+k+"','L',this.value);tkRenderHead()\"></td>"; }).join('')
+      +'<td><div class="tk-src" title="'+tkEsc(g.src)+'">'+tkEsc(g.src||'')+'</div></td><td><button class="tk-del" onclick="tkDel('+i+')" title="이 동 지우기">✕</button></td></tr>'; }).join('');
+  var foot='<tr><td></td><td colspan="2" style="text-align:left">포함 합계 <span style="font-weight:600;color:#64748B;font-size:11.5px">(동 수 곱함)</span></td>'+TK_KEYS.map(function(k){ var c=tkColOn(k)?'':' class="offc"'; return '<td'+c+'>'+won2(tot[k].A)+'</td><td'+c+'>'+won2(tot[k].L)+'</td>'; }).join('')+'<td colspan="2"></td></tr>';
+  host.innerHTML='<table class="tk-t"><thead>'+head+'</thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table>';
+}
+function tkSums(){
+  var G=tkBuildGroups(), s=TK.sel, tw=tkTowerWork(), fw=s.floorWork;
+  var sum={red:{A:0,L:0,c:0,n:0},blue:{A:0,L:0,c:0,n:0},green:{A:0,L:0,c:0,n:0}};
+  G.forEach(function(g){ var dc=dongCount({name:g.name}); ['red','blue','green'].forEach(function(f){ var c=g.cells[f]; if(!c) return; sum[f].A+=c.area*dc; sum[f].L+=c.perim*dc; sum[f].n+=dc; }); });
+  sum.red.c=tkCalc(s.roofWork,sum.red.A,sum.red.L,false); sum.blue.c=tkCalc(fw,sum.blue.A,sum.blue.L,false); sum.green.c=tkCalc(tw,sum.green.A,sum.green.L,true);
+  return {G:G,sum:sum,tw:tw,fw:fw};
+}
+function tkRenderSend(){
+  var host=document.getElementById('tkSendBox'); if(!host) return;
+  var S=tkSums(), s=TK.sel, sum=S.sum;
+  var tile=function(on,fam,title,to,t){ if(!on) return ''; var c=TK_FAM[fam]; return '<div class="tk-tile" style="--c:'+c[0]+'"><div class="to"><b>'+title+'</b> → 내역서 '+to+'</div><div class="big">'+won2(t.c)+'<small>㎡</small></div><div class="al">면적 '+won2(t.A)+'㎡ · 둘레 '+won2(t.L)+'m · '+t.n+'개동</div></div>'; };
+  var tiles=tile(s.items.roof&&sum.red.n,'roof',TK_WORK_LBL[s.roofWork],'「'+TK_WORK_LBL[s.roofWork]+'」 옥상',sum.red)
+    +tile((s.items.floor||s.items.shelter)&&sum.blue.n,S.fw==='drain'?'drain':'slab',(S.fw==='drain'?'배수로':TK_WORK_LBL[S.fw])+(s.items.shelter?' + 대피소':''),'「'+TK_WORK_LBL[S.fw]+'」 옥상',sum.blue)
+    +tile(s.items.tower&&sum.green.n,'tower','옥탑','「'+TK_WORK_LBL[S.tw]+'」 옥탑 칸',sum.green);
+  host.innerHTML=(S.G.length?'<div class="tk-res">'+tiles+'</div>':'<div class="tk-empty" style="padding:16px">보낼 값이 없어요 — 동 포함과 항목 선택을 확인하세요.</div>')
+    +'<div class="tk-go"><button class="gbtn" onclick="tkSend()" '+(S.G.length?'':'disabled')+'>내역서로 보내기 <span>→</span></button>'
+    +'<div class="gt"><b>동 '+S.G.length+'칸</b>을 컨설팅 내역서 동별 입력에 채워요 · 큰 숫자는 내역서 산식(둘레계수·할증)을 적용한 <b>계산면적</b><br>동 번호가 같으면 그 동에, 없으면 순서대로 들어가고, 이번에 안 보내는 공종 칸은 비워져요.</div></div>'
+    +'<div class="tk-warn"><span>🔎</span><span>보낸 뒤 <b>④ 물량검증</b>에서 정답 CAD·위성 면적 같은 <b>다른 근거</b>와 비교하세요. 여기서 쓴 같은 CAD로 검증하면 같은 숫자끼리 비교하게 돼요.</span></div>';
+}
+function tkRenderHead(){
+  var k=document.getElementById('tkKpis'), st=document.getElementById('tkSteps'); if(!k||!st) return;
+  var S=tkSums(), nOn=0; TK.groups.forEach(function(g){ if(g.on) nOn+=dongCount({name:g.name}); });
+  var tot=S.sum.red.c+S.sum.blue.c+S.sum.green.c;
+  k.innerHTML='<div class="tk-kpi"><i>자료</i><b>'+TK.files.length+'<small>개</small></b></div>'
+    +'<div class="tk-kpi"><i>포함 동</i><b>'+nOn+'<small>개동</small></b></div>'
+    +'<div class="tk-kpi"><i>보낼 계산면적</i><b>'+won2(tot)+'<small>㎡</small></b></div>';
+  var it=TK.sel.items, done=[TK.files.length>0||TK.groups.length>0, it.roof||it.floor||it.tower||it.shelter, S.G.length>0, !!TK.sent];
+  var now=done.indexOf(false); if(now<0) now=3;
+  var info=[['자료','파일 올리기'],['선택','공종·항목·동'],['결과','동별 A·L 확인'],['내역서','보내기']];
+  st.innerHTML=info.map(function(o,i){ return '<button class="tk-step'+(done[i]?' done':'')+(i===now?' now':'')+'" onclick="document.getElementById(\'tkCard'+(i+1)+'\').scrollIntoView({behavior:\'smooth\',block:\'start\'})"><span class="n">'+(done[i]?'✓':(i+1))+'</span><span><b>'+o[0]+'</b><span>'+o[1]+'</span></span></button>'; }).join('');
+}
 function tkRenderFiles(){
   var host=document.getElementById('tkFiles'); if(!host) return;
-  host.innerHTML=TK.files.map(function(f){ return '<div class="tk-note">📎 <b>'+tkEsc(f.name)+'</b> — '+tkEsc(f.msg)+'</div>'; }).join('')
-    +(TK.img?'<div style="margin-top:6px;"><img src="'+TK.img.url+'" alt="'+tkEsc(TK.img.name)+'" style="max-width:100%;max-height:360px;border:1px solid #EAECF0;border-radius:8px;"></div>':'');
+  var ty=function(n){ if(/\.(dwg|dxf)$/i.test(n)) return ['CAD','#EFF6FF','#2563EB']; if(/\.pdf$/i.test(n)) return ['PDF','#FEF2F2','#DC2626']; if(/\.csv$/i.test(n)) return ['CSV','#F0FDF4','#16A34A']; return ['IMG','#F8FAFC','#64748B']; };
+  host.innerHTML=TK.files.map(function(f){ var t=ty(f.name), ok=/영역|동 \d|칸/.test(f.msg||''); return '<div class="tk-file"><div class="fi" style="background:'+t[1]+';color:'+t[2]+'">'+t[0]+'</div><div><div class="fn">'+tkEsc(f.name)+'</div><div class="fm">'+tkEsc(f.msg)+'</div></div><span class="st '+(ok?'ok':'warn')+'">'+(ok?'읽음':'확인 필요')+'</span></div>'; }).join('')
+    +(TK.img?'<div style="margin-top:10px;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#F8FAFC;text-align:center"><img src="'+TK.img.url+'" alt="'+tkEsc(TK.img.name)+'" style="max-width:100%;max-height:380px;display:block;margin:0 auto"></div>':'');
 }
-function tkRender(){ tkRenderFiles(); tkRenderSel(); tkRenderTable(); tkRenderSend(); }
+function tkRender(){ tkRenderFiles(); tkRenderSel(); tkRenderTable(); tkRenderSend(); tkRenderHead(); }
 window.tkPick=tkPick; window.tkReadFiles=tkReadFiles; window.tkRender=tkRender; window.tkSend=tkSend;
 </script>
 </body>
