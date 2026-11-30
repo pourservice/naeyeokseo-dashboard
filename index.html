@@ -6395,7 +6395,7 @@ const NF_FB_DEFAULT={
 function nfReadCfg(){ try{ const s=localStorage.getItem(FB_CFG_KEY); if(s) return JSON.parse(s); }catch(e){} return (NF_FB_DEFAULT&&NF_FB_DEFAULT.projectId)?NF_FB_DEFAULT:null; }
 /* ===== 자동 버전 갱신 — 새 버전이 배포되면 모든 PC가 옛 캐시를 버리고 최신본을 자동으로 받도록 =====
    (배포할 때마다 APP_VER를 올립니다. 최신본을 연 PC가 이 버전을 클라우드에 올리면, 옛 버전 PC는 감지 후 1회 새로고침) */
-const APP_VER='2026-11-24-sync45';
+const APP_VER='2026-11-26-sync46';
 function nfAutoUpdate(v){
   try{
     if(!v || String(v)<=APP_VER) return;                 // 내가 이미 최신이거나 더 새로움 → 무시
@@ -6904,6 +6904,42 @@ async function maybeSheetLog(r, newStatus, viaSave){
   const base = key==='draftSent' ? '초안본 완료' : '최종본 완료';
   await sheetLog(r, base+' '+seq+'차');
 }
+/* ---------- v9.10: 최종본 메일 발송 → 구글시트 「최종본 요약」(현장 1줄) + 「최종본 실행단가」(공종 1줄) ----------
+   카드에 저장된 실행단가(r.exec — 작성 화면에서 올릴 때 저장)를 보냄. 최종본이 바뀌어 다시 보내면 N차 + '변경' 표시 → 계약서 다시 작성용 */
+function nfExecSig(ex){ const s=JSON.stringify([(ex.lines||[]).map(l=>[l.name,l.spec,l.qty,l.unit,l.price,l.amt]), ex.total||0]); let h=0; for(let i=0;i<s.length;i++){ h=((h<<5)-h+s.charCodeAt(i))|0; } return String(h>>>0)+'_'+s.length; }
+function nfExecShort(ex){ return (ex.lines||[]).map(l=>[l.name+(l.spec?'('+l.spec+')':''), l.qty, l.unit, l.price, l.amt]); }
+function nfExecDiffText(prevL, ex){   /* 바뀐 공종만 한 줄씩 */
+  const P={}; (prevL||[]).forEach(x=>{ P[x[0]]=x; }); const out=[], seen={}, f=v=>Number(v||0).toLocaleString('ko-KR');
+  nfExecShort(ex).forEach(x=>{ seen[x[0]]=1; const p=P[x[0]]; if(!p) out.push('+ '+x[0]+' '+f(x[1])+x[2]+' X '+f(x[3])+'원 (추가)'); else if(p[1]!==x[1]||p[3]!==x[3]||p[4]!==x[4]) out.push('· '+x[0]+' '+f(p[1])+'→'+f(x[1])+x[2]+', 단가 '+f(p[3])+'→'+f(x[3])+'원'); });
+  Object.keys(P).forEach(k=>{ if(!seen[k]) out.push('- '+k+' (빠짐)'); });
+  return out;
+}
+async function nfExecOnFinalMail(cur, info){
+  if(!cur) return {ok:false, why:'nocard'};
+  const ex=cur.exec;
+  if(!ex || !Array.isArray(ex.lines) || !ex.lines.length) return {ok:false, why:'noexec'};
+  const relay=nfRelayUrl(); if(!relay) return {ok:false, why:'norelay'};
+  info=info||{};
+  const sig=nfExecSig(ex), hist=Array.isArray(cur._execSent)?cur._execSent:[], prev=hist.length?hist[hist.length-1]:null;
+  const seq=hist.length+1, change=!prev?'신규':(prev.sig===sig?'동일':'변경');
+  const reqTxt=(cur.req||'').trim(); let company=reqTxt, manager=''; const sp=reqTxt.indexOf(' '); if(sp>0){ company=reqTxt.slice(0,sp); manager=reqTxt.slice(sp+1).trim(); }
+  const d=new Date(), p=x=>String(x).padStart(2,'0');
+  const dateStr=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()), ts=dateStr+' '+p(d.getHours())+':'+p(d.getMinutes());
+  const ver='최종본 '+seq+'차', scope=(ex.scope||cur.scope||cur.proj||'').trim();
+  /* 최종본 요약: 기록시각·발행일·현장명·주소·업체·담당자·공사범위·면적㎡·금액·내역서링크·발행번호·작성번호·버전·변경여부·이전금액·최종본표시·첨부엑셀·카드ID */
+  const summary=[ts, dateStr, cur.site||'', (cur.addr||'').trim(), company, manager, scope, Number(ex.area)||0, Number(ex.total)||0, info.link||'', ex.rptId||'', cur.workNo||'', ver, change, prev?(Number(prev.total)||0):'', 'Y', (info.xlsNames||[]).join(', '), cur.id||''];
+  /* 최종본 실행단가: 기록시각·현장명·발행번호·버전·공종·규격·수량·단위·단가·금액·총액·카드ID */
+  const rows=ex.lines.map(l=>[ts, cur.site||'', ex.rptId||'', ver, l.name, l.spec||'', Number(l.qty)||0, l.unit||'', Number(l.price)||0, Number(l.amt)||0, Number(ex.total)||0, cur.id||'']);
+  try{ await fetch(relay,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({execLog:{summary, rows}})}); }catch(e){ return {ok:false, why:'net'}; }
+  cur._execSent=hist.concat([{at:d.toISOString(), sig, total:Number(ex.total)||0, seq, l:nfExecShort(ex)}]).slice(-20);
+  return {ok:true, seq, change, prev, ver};
+}
+try{ window.nfExecOnFinalMail=nfExecOnFinalMail; }catch(_){}
+function nfCopyExec(id){ try{ const r=reviews.find(x=>x&&String(x.id)===String(id)); if(!r||!r.exec||!r.exec.text) return; const t='- 실행단가 : '+r.exec.text;
+  const done=()=>toast('실행단가를 복사했어요 — 잔디에 붙여넣으세요');
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,()=>{ prompt('복사해서 쓰세요',t); });
+  else prompt('복사해서 쓰세요',t); }catch(e){} }
+try{ window.nfCopyExec=nfCopyExec; }catch(_){}
 async function jandiTest(){
   saveJandiSettings();
   const st=document.getElementById('jandiState');
@@ -7554,11 +7590,26 @@ function nfMailDialog(r,f0){
       await saveCard('📧 메일 발송 완료\n- 받는 사람: '+to+'\n- 제목: '+$1('mlSubj').value);   /* v8.6: 기록은 간단히 — 받는 사람·제목만 */
       try{ const mh=nfMailHookUrl(); if(mh && $1('mlTpl').value==='final'){ const who=(typeof lastAuthor!=='undefined'&&lastAuthor)?lastAuthor:'';
           jandiNotify('📧 최종본 메일 발송 완료 — '+(r.site||'(현장)'), {title:'📧 '+(r.site||'현장')+' 최종본 발송', desc:('받는 사람: '+to+'\n제목: '+$1('mlSubj').value+(r.workNo?('\n작성번호: '+r.workNo):'')+(who?('\n발송: '+who):'')).slice(0,400)}, mh); } }catch(_){}   /* v9.2 */
+      /* v9.10: 최종본 메일 → 실행단가·요약을 구글시트로 (파트너스 앱·계약서용). 최종본이 바뀌어 다시 보내면 N차 + 잔디 변경 알림 */
+      let execMsg='';
+      if($1('mlTpl').value==='final'){ try{
+        const cur=reviews.find(x=>x.id===r.id)||r;
+        const xl=parts.filter(p=>/\.xls[xm]?$/i.test(p.name||''));
+        const g=xl.find(p=>p.gdriveId);
+        const res=await nfExecOnFinalMail(cur, {link:(g&&typeof nfGdViewUrl==='function')?nfGdViewUrl(g.gdriveId):'', xlsNames:xl.map(p=>p.name)});
+        if(res.ok){ await save();
+          execMsg=' · 시트에 '+res.ver+' 기록';
+          if(res.change==='변경'){ const mh2=nfMailHookUrl()||nfHookUrl(); const f=v=>Number(v||0).toLocaleString('ko-KR');
+            const df=nfExecDiffText(res.prev&&res.prev.l, cur.exec);
+            if(mh2) jandiNotify('🔁 최종본 변경 — '+(cur.site||'(현장)')+' ('+res.ver+') · 계약서 다시 작성 필요', {title:'🔁 '+(cur.site||'현장')+' 최종본 변경', desc:('금액: '+f(res.prev&&res.prev.total)+'원 → '+f(cur.exec.total)+'원\n'+(df.length?('바뀐 공종\n'+df.join('\n')+'\n'):'')+'→ 바뀐 정보를 시트에 다시 보냈어요 (계약서 다시 작성)').slice(0,600)}, mh2);
+            execMsg+=' (변경 알림 보냄)'; }
+        } else if(res.why==='noexec'){ execMsg=' · ⚠ 실행단가 없음 — 작성 화면에서 최종본으로 다시 올리면 시트에 기록돼요'; }
+      }catch(e){ console.warn('[실행단가 시트]',e); } }
       /* 발송에 쓴 새 메일 주소는 주소록에 자동 저장(업체 = 카드 요청사) → 다음부터 업체명으로 바로 검색 */
       try{ const o=nfCtGet(); const have=new Set(o.list.map(x=>String(x.e).toLowerCase())); let add=0;
         (to+','+($1('mlCc').value||'')).split(/[,;]/).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).forEach(e=>{ if(!have.has(e.toLowerCase())){ have.add(e.toLowerCase()); o.list.push({c:(r.req||r.site||'').trim(), n:'', d:'메일 발송 때 자동 저장', e}); add++; } });
         if(add){ o.at=new Date().toISOString(); o.by=lastAuthor||''; nfCtSave(o); } }catch(_){}
-      close(); toast('메일을 보냈어요 (첨부 '+atts.length+'개)'); if(oldSrv) alert('메일은 보냈지만 발송 서버가 옛 버전이라 첫 파일만 첨부됐어요.\nGitHub의 netformconsulting-mail 저장소에 새 send.js를 올려 주세요.');
+      close(); toast('메일을 보냈어요 (첨부 '+atts.length+'개)'+execMsg); if(oldSrv) alert('메일은 보냈지만 발송 서버가 옛 버전이라 첫 파일만 첨부됐어요.\nGitHub의 netformconsulting-mail 저장소에 새 send.js를 올려 주세요.');
     }catch(e){ if(mlBodyBefore!=null) $1('mlBody').value=mlBodyBefore; console.error('[mail]',e); alert('메일 발송 실패: '+(e&&e.message?e.message:e)); btn.disabled=false; btn.textContent='📧 발송'; }
   };
 }
@@ -7850,6 +7901,10 @@ function __renderDetailInner(){
       ${r.amt?`<span><b>금액</b> ${esc(r.amt)}</span>`:''}${r.finalAmt?`<span><b>최종금액</b> <span style="font-weight:600;color:var(--ink)">${esc(r.finalAmt)}</span></span>`:''}${r.rev?`<span><b>검토자</b> ${esc(r.rev)}</span>`:''}${r.workNo?`<span><b>작성번호</b> ${esc(r.workNo)}</span>`:''}<span><b>공사범위</b> ${(r.proj||r.scope||'').trim()?esc((r.proj||r.scope||'').trim()):'미입력'}</span>
       <span style="cursor:pointer;color:var(--accent)" id="dEdit">현장정보 편집 ↗</span></div>
     ${nfRateBoxHtml(r,'margin-bottom:13px;')}
+    ${(r.exec&&r.exec.text)?`<div style="margin:-4px 0 13px;border:1px solid #DBE5F5;background:#F7FAFF;border-radius:10px;padding:8px 11px;font-size:12.5px;line-height:1.6;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;"><b style="color:#2563EB;">실행단가</b><span style="color:#8793a3;font-size:11px;">${esc(String(r.exec.fileName||''))}${(Array.isArray(r._execSent)&&r._execSent.length)?' · 시트 '+r._execSent.length+'차 보냄':''}</span>
+      <button class="mini-btn" style="margin-left:auto;" onclick="event.stopPropagation();nfCopyExec('${esc(String(r.id))}')">📋 복사</button></div>
+      <div style="color:#212A3E;word-break:keep-all;">${esc(r.exec.text)}</div></div>`:''}
     ${latestBox}
     ${(function(){
       const n=(r.notes||'').trim();
@@ -8796,10 +8851,15 @@ window.NF_DASH = {
     if(o.rptId){ r.rptIds=Array.isArray(r.rptIds)?r.rptIds:[]; if(r.rptIds.indexOf(o.rptId)<0) r.rptIds.push(o.rptId); }   /* v8.7: 이 카드로 올린 발행본 기록 → 이름 바꿀 때 같이 */   /* v8.7: 최종본으로 올리면 카드도 '최종본 검토'로 */
     if(false && o.addNotes){ const cur=String(r.notes||'').split(/\n/).map(x=>x.trim()).filter(Boolean); String(o.addNotes).split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>{ if(cur.indexOf(x)<0) cur.push(x); }); r.notes=cur.join('\n'); }   /* v8.7: 검토방 추가 특이사항 → 카드 특이사항에도 반영 */
     if(o.finalAmt) r.finalAmt=o.finalAmt; if(Array.isArray(o.rates)&&o.rates.length) r.rates=o.rates;
+    let execChanged=null;   /* v9.10: 이미 최종본 메일로 보낸 현장인데 실행단가·금액이 바뀐 최종본이 올라오면 → 잔디 미리 알림 */
+    try{ if(o.exec && Array.isArray(r._execSent) && r._execSent.length){ const last=r._execSent[r._execSent.length-1]; if(last && last.sig!==nfExecSig(o.exec)) execChanged=last; } }catch(_){}
+    if(o.exec && Array.isArray(o.exec.lines) && o.exec.lines.length) r.exec=o.exec;   /* v9.10: 실행단가 (최종본 메일 때 시트로) */
     if(o.workNo && !r.workNo) r.workNo=o.workNo;   /* v8.9: 작성번호 (예전 카드는 처음 재첨부 때 붙음) */
     if(o.author){ lastAuthor=o.author; try{ await store.set(AKEY,o.author); }catch(_){} }
     await save(); render(); openDetail(r);
     try{ const tags=[...new Set(((o.text||'').match(/(?<![A-Za-z0-9._%+\-])@([가-힣A-Za-z0-9_]+)/g)||[]))]; if(tags.length && nfHookUrl()){ jandiNotify(tags.join(' ')+' 재발행 검토 요청 — '+(r.site||'(현장)'), {title:'📋 '+(r.site||'현장')+' '+(o.title||'수정본 재발행'), desc:((o.author?('작성자: '+o.author+'\n'):'')+(o.text||'')).slice(0,300)}); } if(tags.length) nfMentionNotify(tags, r.site, '[재발행] '+(o.title||'')+'\n'+(o.text||''), o.author); }catch(_){}
+    try{ if(execChanged){ const mh=nfMailHookUrl()||nfHookUrl(); const f=v=>Number(v||0).toLocaleString('ko-KR'); const df=nfExecDiffText(execChanged.l, r.exec);
+      if(mh) jandiNotify('⚠ 최종본 수정본 올라옴 — '+(r.site||'(현장)')+' · 발송된 최종본과 달라요', {title:'⚠ '+(r.site||'현장')+' 최종본 수정', desc:('보낸 금액: '+f(execChanged.total)+'원 → 새 금액: '+f(r.exec.total)+'원\n'+(df.length?('바뀐 공종\n'+df.join('\n')+'\n'):'')+'→ 최종본 메일을 다시 보내면 바뀐 정보가 시트로 재전송돼요 (계약서 다시 작성)'+(o.author?('\n작성자: '+o.author):'')).slice(0,600)}, mh); } }catch(_){}
     toast('‘'+(r.site||'현장')+'’ 카드에 '+(o.title||'수정본')+'을(를) 올렸어요 — 최신 내역서로 표시됩니다');
     return true;
   },
@@ -8808,6 +8868,7 @@ window.NF_DASH = {
     const now=new Date().toISOString();
     const rev={ id:'r'+Date.now()+rand(), workNo:data.workNo||'', site:data.site||'(현장명)', req:data.req||'', addr:data.addr||'', proj:data.proj||'', scope:data.scope||'', finalAmt:data.finalAmt||'', gong:data.gong||'POUR 슬라브',
       rates:(Array.isArray(data.rates)&&data.rates.length)?data.rates:null,
+      exec:(data.exec && Array.isArray(data.exec.lines) && data.exec.lines.length)?data.exec:null,   /* v9.10 */
       rptIds:(data.rptId?[data.rptId]:[]),
       due:data.due||'', amt:data.amt||'', rev:'', status:(data.stage==='최종본'?'final':'draft'), notes:data.notes||data.memo||'', checks:{draft:{},final:{}},
       comments:[{ id:'c'+Date.now()+rand(), author:'내역서 자동화', ts:now,
@@ -8927,6 +8988,24 @@ function nfCheckIssuedBeforeSend(){
   return confirm('발행 없이 그냥 검토방에 올릴까요?\n(발행이력에는 저장되지 않아요)');
 }
 window.nfCheckIssuedBeforeSend=nfCheckIssuedBeforeSend;
+/* v9.10: 실행단가 목록 — compute() 결과를 읽기만 함 (엑셀·금액 계산에는 관여 안 함)
+   잔디 「실행단가」 문장 + 구글시트 「최종본 실행단가/최종본 요약」 + 파트너스 앱 연동용 */
+function nfBuildExecLines(d){
+  const RL={shingle:'싱글',dual:'슬라브',drain:'배수로',metal:'금속기와',pvc:'PVC',metalpaint:'박공지붕'};
+  const r2=x=>Math.round((Number(x)||0)*100)/100, n0=x=>Math.round(Number(x)||0);
+  const lines=[]; let area=0;
+  ((d&&d.works)||[]).forEach(w=>{ if(!w||!(w.qty>0)||!(w.sum>0)) return; area+=w.qty;
+    lines.push({name:(w.lbl||RL[w.key]||w.spec||w.name), spec:'', qty:r2(w.qty), unit:'㎡', price:n0(w.sum/w.qty), amt:n0(w.sum), kind:'work'}); });
+  if(d&&d.wallWork&&d.wallWork.qty>0&&d.wallWork.sum>0){ const w=d.wallWork; lines.push({name:'벽체도포', spec:'', qty:r2(w.qty), unit:'㎡', price:n0(w.sum/w.qty), amt:n0(w.sum), kind:'wall'}); }
+  ((d&&d.unitItems)||[]).forEach(u=>{ if(!u||!(u.qty>0)||!(u.amt>0)) return; lines.push({name:String(u.label||''), spec:'', qty:r2(u.qty), unit:(u.u||'㎡'), price:n0(u.price), amt:n0(u.amt), kind:'unit'}); });
+  ((d&&d.extraItems)||[]).forEach(e=>{ if(!e) return; const q=Number(e.q)||0, a=Number(e.amt)||0; if(!(q>0)||!(a>0)) return;
+    lines.push({name:String(e.n||'').replace(/\s*\((기본|인상)\)\s*$/,''), spec:String(e.s||''), qty:r2(q), unit:String(e.u||''), price:n0(e.p), amt:n0(a), kind:(e.preset==='waste'?'waste':'extra')}); });
+  const f=x=>Number(x||0).toLocaleString('ko-KR');
+  const text=lines.map(l=>{ const nm=l.name+(l.spec?'('+l.spec+')':'');
+    return (l.kind==='waste') ? (nm+' '+f(l.amt)+'원') : (nm+' '+f(l.qty)+l.unit+' X '+f(l.price)+'원'); }).join(' / ');
+  return { lines, text, total:n0(d&&d.total), area:r2(area) };
+}
+window.nfBuildExecLines=nfBuildExecLines;
 window.sendToReviewBoard = async function(forceRevise, reviewMode){
   try{
     if(typeof ExcelJS==='undefined'){ alert('엑셀 라이브러리(ExcelJS) 로딩 필요 — 새로고침 후 다시 시도'); return; }
@@ -8954,6 +9033,8 @@ window.sendToReviewBoard = async function(forceRevise, reviewMode){
     const scope=((d&&d.works)||[]).filter(w=>w&&w.qty>0&&w.sum>0).map(w=>(w.lbl||RATE_LBL[w.key]||w.spec||w.name)).filter((v,i,a)=>v&&a.indexOf(v)===i).join('·');
     /* ★ 최종금액(총공사비, VAT 별도) — 구글시트 로그용 */
     const finalAmt=(d&&d.total)?(won(d.total)+'원'):'';
+    /* v9.10: 실행단가 — 방금 엑셀을 만든 계산 결과(__lastD)에서 읽음 → 카드에 저장, 최종본 메일 때 시트로 */
+    let exec=null; try{ exec=nfBuildExecLines(window.__lastD||d); exec.scope=scope; exec.proj=project; exec.rptId=(typeof loadedReportId!=='undefined'?loadedReportId:null)||''; exec.fileName=fname; exec.at=new Date().toISOString(); }catch(_){ exec=null; }
     if(!window.NF_DASH||!window.NF_DASH.addReview){ alert('검토 대시보드 모듈을 찾을 수 없습니다.'); return; }
     const autoNotes=gatherSpecialNotes().map(x=>'- '+x);
     let addTxt=''; try{ addTxt=((document.getElementById('reviewAddNotes')||{}).value||'').trim(); }catch(_){}
@@ -8977,13 +9058,13 @@ window.sendToReviewBoard = async function(forceRevise, reviewMode){
           window.__nfFnSuffix=(choice.done?'':'수정중'); let fname2; try{ fname2=buildEstimateFileName()+'.xlsx'; } finally { window.__nfFnSuffix=''; }
           const dataUrl2=await buildEstimateDataURL();
           const addBlk=addLines.join('\n'); let txt2=choice.text||''; if(addBlk && txt2.indexOf(addBlk)<0) txt2+=(txt2?'\n':'')+'[검토방 추가 특이사항]\n'+addBlk;   /* v8.7: 추가 특이사항은 항상 같이 올림 */
-          await window.NF_DASH.addRevision({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), id:choice.id, author:choice.author, text:txt2, title:choice.title, reopen:choice.reopen, stage:choice.stage, addNotes:addBlk, rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname2, fileDataUrl:dataUrl2, finalAmt, rates });
+          await window.NF_DASH.addRevision({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), id:choice.id, author:choice.author, text:txt2, title:choice.title, reopen:choice.reopen, stage:choice.stage, addNotes:addBlk, rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname2, fileDataUrl:dataUrl2, finalAmt, rates, exec:(exec?Object.assign({},exec,{fileName:fname2, at:new Date().toISOString()}):null) });
           if(window.showView) showView('dash');
           return;
         }
       }
     }catch(e){ console.warn('[재발행 확인]',e); }
-    await window.NF_DASH.addReview({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), site:site||'(발주처 미입력)', req, addr, proj:project, scope, finalAmt, due, gong:'POUR', rates, notes, stage:((document.getElementById('fnStage')||{}).value||''), rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname, fileDataUrl:dataUrl });
+    await window.NF_DASH.addReview({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), site:site||'(발주처 미입력)', req, addr, proj:project, scope, finalAmt, due, gong:'POUR', rates, notes, stage:((document.getElementById('fnStage')||{}).value||''), rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname, fileDataUrl:dataUrl, exec });
     if(window.showView) showView('dash');
   }catch(e){ alert('검토방 등록 오류: '+(e&&e.message?e.message:e)); }
 };
