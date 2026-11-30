@@ -936,7 +936,15 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
       #view-takeoff .tk-drop .t1 u{color:var(--tk-blue);text-decoration:none}
       #view-takeoff .tk-types{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
       #view-takeoff .tk-type{font-size:11.5px;font-weight:600;color:#475569;background:#fff;border:1px solid var(--tk-line);border-radius:6px;padding:2px 8px}
-      #view-takeoff .tk-type.soon{color:#94A3B8;border-style:dashed}
+      #view-takeoff .tk-type.photo{color:#1D4ED8;background:#EFF6FF;border-color:#BFDBFE}
+      .tk-modal{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px}
+      .tk-modal.show{display:flex}
+      .tk-modal .box{background:#fff;border-radius:14px;width:min(1600px,100%);height:min(940px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(15,23,42,.35)}
+      .tk-modal .bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #E2E8F0;font-size:13px;color:#334155}
+      .tk-modal .bar b{font-size:14.5px;color:#0F172A}
+      .tk-modal .bar .sp{flex:1}
+      .tk-modal iframe{flex:1;border:0;width:100%}
+      #view-takeoff .tk-file .re{font:inherit;font-size:11.5px;font-weight:700;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;border-radius:7px;padding:3px 9px;cursor:pointer;margin-left:8px}
       #view-takeoff .tk-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--tk-line);border-radius:10px;margin-top:8px;background:#fff}
       #view-takeoff .tk-file .fi{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;flex-shrink:0}
       #view-takeoff .tk-file .fn{font-weight:700;font-size:13px;color:var(--tk-ink)}
@@ -1018,25 +1026,25 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
       <div class="tk-steps" id="tkSteps"></div>
     </div>
 
+    <div class="tk-card" id="tkCard2">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
+        <div><h3>무엇을 구할지 선택</h3><p>체크와 버튼만 — 끈 항목은 내역서로 넘어가지 않아요</p></div></div>
+      <div class="tk-card-b" id="tkSel"></div>
+    </div>
+
     <div class="tk-card" id="tkCard1">
       <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/></svg></div>
-        <div><h3>자료 올리기</h3><p>CAD 면적산출표·PDF·클릭산출 결과를 읽어 동별로 정리해요</p></div>
+        <div><h3>자료 올리기</h3><p>사진은 원근을 자동으로 펴고 영역을 찍어 산출 · CAD·PDF 면적산출표는 바로 읽어요</p></div>
         <div class="tk-act"><button class="tk-btn" onclick="tkAddRow()">＋ 동 직접 추가</button><button class="tk-btn" onclick="tkClear()">초기화</button></div></div>
       <div class="tk-card-b">
         <div class="tk-drop" id="tkDrop" onclick="tkPick()">
           <div class="up"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg></div>
           <div class="t1">파일을 끌어다 놓거나 <u>눌러서 선택</u></div>
-          <div class="tk-types"><span class="tk-type">DWG · DXF</span><span class="tk-type">PDF (글자 있는)</span><span class="tk-type">클릭산출 CSV</span><span class="tk-type soon">사진 · 스캔 PDF — 자동 판독 준비 중</span></div>
+          <div class="tk-types"><span class="tk-type">DWG · DXF</span><span class="tk-type">PDF (글자 있는)</span><span class="tk-type">클릭산출 CSV</span><span class="tk-type photo">📷 사진 — 원근 자동 보정</span></div>
         </div>
         <input id="tkFile" type="file" multiple accept=".dwg,.dxf,.pdf,.csv,.jpg,.jpeg,.png" style="display:none" onchange="tkReadFiles(this.files)">
         <div id="tkFiles"></div>
       </div>
-    </div>
-
-    <div class="tk-card" id="tkCard2">
-      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
-        <div><h3>무엇을 구할지 선택</h3><p>체크와 버튼만 — 끈 항목은 내역서로 넘어가지 않아요</p></div></div>
-      <div class="tk-card-b" id="tkSel"></div>
     </div>
 
     <div class="tk-card" id="tkCard3">
@@ -9919,7 +9927,7 @@ async function tkReadFiles(list){
       if(/\.csv$/i.test(f.name)) msg=tkFromClickCsv(await f.text(), f.name);
       else if(/\.(dxf|dwg)$/i.test(f.name)) msg=await tkFromCad(f);
       else if(/\.pdf$/i.test(f.name)) msg=await tkFromPdf(f);
-      else if(/\.(jpe?g|png)$/i.test(f.name)){ TK.img={name:f.name,url:URL.createObjectURL(f)}; msg='사진 미리보기 — 자동 판독은 아직 학습 중이에요. 클릭산출로 산출한 CSV를 올려 주세요.'; }
+      else if(/\.(jpe?g|png)$/i.test(f.name)){ var ph=await tkAddPhoto(f); msg='사진 — 원근 자동 보정 창을 열었어요. 영역을 찍고 「✅ 물량산출로 보내기」'; TK.files.push({name:f.name, msg:msg, at:new Date().toISOString(), photo:ph.id}); tkOpenPhoto(ph.id); continue; }
       else msg='지원하지 않는 형식';
     }catch(e){ msg='읽기 실패: '+(e.message||e); }
     TK.files.push({name:f.name, msg:msg, at:new Date().toISOString()});
@@ -9944,6 +9952,37 @@ function tkFromClickCsv(text,fname){
   if(roofKinds.metal && !roofKinds.shingle) TK.sel.roofWork='metal';
   return '클릭산출 CSV — 영역 '+n+'개';
 }
+
+/* ---------- 사진: 클릭산출(원근 자동 보정 + 영역 그리기)을 창으로 띄움 · 결과는 바로 ③ 표로 ---------- */
+var TK_PHOTOS={};   /* id → {id,name,url,frame} (이 화면을 닫으면 사라짐 — 작업은 클릭산출 「작업 저장」으로 보관) */
+function tkAddPhoto(f){ return new Promise(function(res){ var rd=new FileReader(); rd.onload=function(){ var id='ph'+(TK.seq++); TK_PHOTOS[id]={id:id,name:f.name,url:rd.result,frame:null}; res(TK_PHOTOS[id]); }; rd.readAsDataURL(f); }); }
+function tkModal(){ var m=document.getElementById('tkModal'); if(m) return m;
+  m=document.createElement('div'); m.id='tkModal'; m.className='tk-modal';
+  m.innerHTML='<div class="box"><div class="bar"><b id="tkModalT">사진 산출</b><span>① 원근 자동 보정 → ② 치수 확인 1~2개 → 치수로 축척 맞추기 → ③ 영역 그리기 → ✅ 물량산출로 보내기</span><span class="sp"></span><button class="tk-btn" onclick="tkCloseModal()">닫기 (작업은 유지)</button></div><div id="tkFrames" style="flex:1;display:flex"></div></div>';
+  document.body.appendChild(m); return m; }
+function tkOpenPhoto(id){ var ph=TK_PHOTOS[id]; if(!ph){ alert('이 사진은 화면을 새로 열어서 사라졌어요. 다시 올려 주세요.'); return; }
+  var m=tkModal(); document.getElementById('tkModalT').textContent='사진 산출 — '+ph.name;
+  var host=document.getElementById('tkFrames'); Array.prototype.forEach.call(host.children,function(c){ c.style.display='none'; });
+  if(!ph.frame){ var fr=document.createElement('iframe'); fr.src='click/index.html?embed=1'; fr.setAttribute('data-ph',id); fr.title='사진 산출'; host.appendChild(fr); ph.frame=fr; }
+  ph.frame.style.display=''; m.classList.add('show'); }
+function tkCloseModal(){ var m=document.getElementById('tkModal'); if(m) m.classList.remove('show'); }
+window.addEventListener('message', function(e){
+  if(e.origin!==location.origin || !e.data) return;
+  var id=null; for(var k in TK_PHOTOS){ var fr=TK_PHOTOS[k].frame; if(fr && fr.contentWindow===e.source) id=k; } if(!id) return; var ph=TK_PHOTOS[id];
+  if(e.data.type==='tk-ready'){ ph.frame.contentWindow.postMessage({type:'tk-load', dataURL:ph.url, name:ph.name}, location.origin); }
+  else if(e.data.type==='tk-rows'){ var n=tkFromClickRows(e.data.rows||[], ph.name); var f=TK.files.find(function(x){ return x.photo===id; }); if(f) f.msg='사진 산출 — 영역 '+n+'개 받음'; tkMergeSame(); tkSave(); tkRender(); tkCloseModal(); try{ toast('사진 산출 결과 '+n+'개 영역을 ③ 표에 넣었어요'); }catch(_){} }
+});
+/* 클릭산출 결과(분류 키) → 동별 칸. 같은 사진을 다시 보내면 그 사진에서 온 값만 바꿈 */
+function tkFromClickRows(rows,src){
+  TK.groups.forEach(function(g){ if(g.src===src) g.v=tkBlankV(); });
+  var map={roof_shingle:'roof',roof_metal:'roof',slab:'slab',drain:'drain',tower:'tower',shelter:'shelter'}, n=0, kinds={};
+  rows.forEach(function(r){ var k=map[r.cat]; if(!k) return; if(r.cat==='roof_metal') kinds.metal=1; if(r.cat==='roof_shingle') kinds.shingle=1;
+    var g=tkGroupByName(r.group||'(동 미지정)', src); g.src=src; if(r.excluded) g.on=false;
+    g.v[k].A=tkR2(g.v[k].A+(+r.A||0)); g.v[k].L=tkR2(g.v[k].L+(+r.L||0)); n++; });
+  if(kinds.metal && !kinds.shingle) TK.sel.roofWork='metal'; else if(kinds.shingle && !kinds.metal) TK.sel.roofWork='shingle';
+  return n;
+}
+window.tkOpenPhoto=tkOpenPhoto; window.tkCloseModal=tkCloseModal;
 /* CAD·PDF 색상 면적산출표: 빨강=지붕재 · 녹색=옥탑 · 파랑=슬라브/배수로 (기존 캐드 자동입력과 같은 해석) */
 function tkFromColorGroups(groups,fname){
   var n=0; (groups||[]).forEach(function(g0,i){ var g=tkGroupByName(g0.name||((i+1<10?'0':'')+(i+1)+'동'), fname);
@@ -10095,15 +10134,15 @@ function tkRenderHead(){
   k.innerHTML='<div class="tk-kpi"><i>자료</i><b>'+TK.files.length+'<small>개</small></b></div>'
     +'<div class="tk-kpi"><i>포함 동</i><b>'+nOn+'<small>개동</small></b></div>'
     +'<div class="tk-kpi"><i>보낼 계산면적</i><b>'+won2(tot)+'<small>㎡</small></b></div>';
-  var it=TK.sel.items, done=[TK.files.length>0||TK.groups.length>0, it.roof||it.floor||it.tower||it.shelter, S.G.length>0, !!TK.sent];
+  var it=TK.sel.items, done=[it.roof||it.floor||it.tower||it.shelter, TK.files.length>0||TK.groups.length>0, S.G.length>0, !!TK.sent];
   var now=done.indexOf(false); if(now<0) now=3;
-  var info=[['자료','파일 올리기'],['선택','공종·항목·동'],['결과','동별 A·L 확인'],['내역서','보내기']];
-  st.innerHTML=info.map(function(o,i){ return '<button class="tk-step'+(done[i]?' done':'')+(i===now?' now':'')+'" onclick="document.getElementById(\'tkCard'+(i+1)+'\').scrollIntoView({behavior:\'smooth\',block:\'start\'})"><span class="n">'+(done[i]?'✓':(i+1))+'</span><span><b>'+o[0]+'</b><span>'+o[1]+'</span></span></button>'; }).join('');
+  var info=[['선택','무엇을 구할지'],['자료','사진·CAD 올리기'],['결과','동별 A·L 확인'],['내역서','보내기']], cards=['tkCard2','tkCard1','tkCard3','tkCard4'];
+  st.innerHTML=info.map(function(o,i){ return '<button class="tk-step'+(done[i]?' done':'')+(i===now?' now':'')+'" onclick="document.getElementById(\''+cards[i]+'\').scrollIntoView({behavior:\'smooth\',block:\'start\'})"><span class="n">'+(done[i]?'✓':(i+1))+'</span><span><b>'+o[0]+'</b><span>'+o[1]+'</span></span></button>'; }).join('');
 }
 function tkRenderFiles(){
   var host=document.getElementById('tkFiles'); if(!host) return;
-  var ty=function(n){ if(/\.(dwg|dxf)$/i.test(n)) return ['CAD','#EFF6FF','#2563EB']; if(/\.pdf$/i.test(n)) return ['PDF','#FEF2F2','#DC2626']; if(/\.csv$/i.test(n)) return ['CSV','#F0FDF4','#16A34A']; return ['IMG','#F8FAFC','#64748B']; };
-  host.innerHTML=TK.files.map(function(f){ var t=ty(f.name), ok=/영역|동 \d|칸/.test(f.msg||''); return '<div class="tk-file"><div class="fi" style="background:'+t[1]+';color:'+t[2]+'">'+t[0]+'</div><div><div class="fn">'+tkEsc(f.name)+'</div><div class="fm">'+tkEsc(f.msg)+'</div></div><span class="st '+(ok?'ok':'warn')+'">'+(ok?'읽음':'확인 필요')+'</span></div>'; }).join('')
+  var ty=function(n){ if(/\.(dwg|dxf)$/i.test(n)) return ['CAD','#EFF6FF','#2563EB']; if(/\.pdf$/i.test(n)) return ['PDF','#FEF2F2','#DC2626']; if(/\.csv$/i.test(n)) return ['CSV','#F0FDF4','#16A34A']; return ['📷','#EFF6FF','#1D4ED8']; };
+  host.innerHTML=TK.files.map(function(f){ var t=ty(f.name), ok=/영역 \d|동 \d|칸/.test(f.msg||''); return '<div class="tk-file"><div class="fi" style="background:'+t[1]+';color:'+t[2]+'">'+t[0]+'</div><div><div class="fn">'+tkEsc(f.name)+'</div><div class="fm">'+tkEsc(f.msg)+'</div></div><span class="st '+(ok?'ok':'warn')+'">'+(ok?'읽음':(f.photo?'산출 중':'확인 필요'))+'</span>'+(f.photo&&TK_PHOTOS[f.photo]?'<button class="re" onclick="tkOpenPhoto(\''+f.photo+'\')">📷 산출 창 열기</button>':'')+'</div>'; }).join('')
     +(TK.img?'<div style="margin-top:10px;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#F8FAFC;text-align:center"><img src="'+TK.img.url+'" alt="'+tkEsc(TK.img.name)+'" style="max-width:100%;max-height:380px;display:block;margin:0 auto"></div>':'');
 }
 function tkRender(){ tkRenderFiles(); tkRenderSel(); tkRenderTable(); tkRenderSend(); tkRenderHead(); }

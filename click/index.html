@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>옥상 클릭 산출</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', sans-serif; font-size: 13px; color: #1f2937; display: grid; grid-template-columns: 250px 1fr 420px; height: 100vh; overflow: hidden; }
+  aside { background: #f8fafc; border-right: 1px solid #e2e8f0; padding: 10px; overflow-y: auto; }
+  #right { border-left: 1px solid #e2e8f0; border-right: 0; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  h2 { font-size: 13px; margin: 14px 0 6px; padding-top: 8px; border-top: 1px solid #e2e8f0; color: #0f172a; }
+  button { font: inherit; padding: 5px 8px; margin: 2px 0; border: 1px solid #cbd5e1; background: #fff; border-radius: 5px; cursor: pointer; width: 100%; text-align: left; }
+  button:hover { background: #eef2ff; }
+  button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+  .row { display: flex; gap: 4px; align-items: center; margin: 3px 0; }
+  .row button { width: auto; flex: 1; text-align: center; }
+  select, input[type=number] { font: inherit; padding: 3px; width: 100%; }
+  label { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+  #stage { position: relative; background: #94a3b8; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #hint { position: absolute; left: 8px; top: 8px; right: 8px; background: rgba(15, 23, 42, .85); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 13px; pointer-events: none; }
+  #coord { position: absolute; right: 8px; bottom: 8px; background: rgba(255, 255, 255, .9); padding: 3px 8px; border-radius: 4px; font-size: 12px; pointer-events: none; }
+  .info { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; font-size: 12px; line-height: 1.5; }
+  .warn { background: #fef3c7; border-color: #f59e0b; }
+  .bad { background: #fee2e2; border-color: #ef4444; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td, th { border-bottom: 1px solid #e2e8f0; padding: 3px 4px; text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  tr.sel td { background: #dbeafe; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  .small { font-size: 11px; color: #64748b; }
+  .x { width: auto; padding: 0 5px; margin: 0; border: 0; background: none; color: #b91c1c; }
+  .nm { cursor: pointer; text-decoration: underline dotted; }
+  .autobox { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 6px; }
+  button.auto { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 700; text-align: center; }
+  button.auto:hover { background: #1d4ed8; }
+  .sendbox { display: none; }
+  body.embed .sendbox { display: block; margin-bottom: 8px; }
+  body.embed .sendbox button { background: #16a34a; color: #fff; border-color: #16a34a; font-weight: 700; text-align: center; padding: 8px; }
+  body.embed .noembed { display: none; }
+  body.embed { grid-template-columns: 236px 1fr 330px; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>옥상 클릭 산출</h1>
+  <div class="small">사진·스캔 도면에서 클릭으로 면적·길이 산출 (단위 mm → ㎡, m)</div>
+
+  <div class="noembed">
+  <h2>① 도면 그림 열기</h2>
+  <button onclick="$('#fileImg').click()">그림 열기 (jpg·png)</button>
+  <input type="file" id="fileImg" accept="image/*" hidden>
+  <div class="small">PDF는 <b>PDF를그림으로.cmd</b> 에 끌어다 놓으면 png로 바뀝니다.</div>
+
+  </div>
+  <h2>② 축척·원근 잡기</h2>
+  <div class="autobox">
+    <button class="auto" onclick="Auto.run()">✨ 자동 보정 (원근 펴기)</button>
+    <div class="row"><select id="autoPaper" title="출력 용지"><option>A3</option><option>A2</option><option>A1</option><option>A4</option></select>
+      <select id="autoScale" title="그 용지에서의 도면 축척"><option value="100">1/100</option><option value="150">1/150</option><option value="200">1/200</option><option value="300" selected>1/300</option><option value="400">1/400</option><option value="600">1/600</option></select></div>
+    <div class="row"><button onclick="Auto.rotate()">↻ 90° 돌리기</button><button onclick="Auto.fitScale()">📏 치수로 축척 맞추기</button></div>
+    <div id="autoMsg" class="small">사진을 열면 도면 직선으로 원근을 자동으로 펴요. 그다음 <b>치수 확인</b>으로 치수 1~2개 → <b>치수로 축척 맞추기</b></div>
+  </div>
+  <div class="small" style="margin-top:6px">직접 잡기:</div>
+  <button data-tool="ref4">사각형 4점 (원근 보정)</button>
+  <button data-tool="refpt">기준점 추가 (좌표 입력)</button>
+  <button data-tool="scale2">2점 축척만 (원근 없음)</button>
+  <button onclick="App.clearRefs()">기준점 지우기</button>
+  <div id="refInfo" class="info">기준 없음</div>
+
+  <h2>③ 그리기</h2>
+  <label>동 <input id="grp" placeholder="예: 208동 1·2·3라인" style="width:100%"></label>
+  <label>분류 <select id="cat"></select></label>
+  <div class="small">처마·홈통 띠는 분류 <b>띠</b>로 그리면 지붕재에서만 빠지고 배수로로는 안 셉니다 (배수로 띠 도구에서도 분류가 "띠"면 띠로 그려짐)</div>
+  <button data-tool="poly">다각형 (더블클릭·Enter로 끝)</button>
+  <button data-tool="rect">사각형 (두 모서리)</button>
+  <button data-tool="band">배수로 띠 (중심선 → 폭)</button>
+  <button data-tool="check">치수 확인 (2점 → 실제 길이)</button>
+  <label><input type="checkbox" id="ortho" checked> 직각 고정 (Shift 누르면 반대로)</label>
+  <label><input type="checkbox" id="snapV" checked> 꼭짓점에 붙기</label>
+  <label>격자 붙기 <input type="number" id="grid" value="10" min="0" step="5" style="width:70px"> mm</label>
+  <div class="small">그리는 중 <b>D</b>: 길이(mm) 입력해 다음 점 · <b>Backspace</b>: 마지막 점 취소 · <b>Esc</b>: 그만</div>
+
+  <h2>④ 고치기</h2>
+  <button data-tool="pan">선택·이동 (드래그=화면 이동, 꼭짓점 끌기)</button>
+  <button data-tool="move">복사해서 옮기기 (기준점 → 목표점)</button>
+  <button data-tool="mirror">대칭 복사 (대칭축 2점)</button>
+  <div class="row"><button onclick="App.undo()">되돌리기 Ctrl+Z</button><button onclick="App.delSel()">선택 삭제 Del</button></div>
+
+  <h2>보기</h2>
+  <div class="row"><button id="btnPlan" onclick="App.setView('plan')">펴진 도면</button><button id="btnPhoto" onclick="App.setView('photo')">원본 사진</button></div>
+  <label><input type="checkbox" id="showLabels" checked> 면적 글자 표시</label>
+  <label>투명도 <input type="range" id="alpha" min="0.05" max="0.8" step="0.05" value="0.35"></label>
+  <button onclick="App.fit()">화면에 맞추기</button>
+
+  <h2>저장</h2>
+  <button onclick="App.saveJSON()">작업 저장 (.json, 그림 포함)</button>
+  <button onclick="$('#fileJson').click()">작업 불러오기</button>
+  <input type="file" id="fileJson" accept=".json" hidden>
+  <button onclick="App.exportCSV()">결과 엑셀(CSV)</button>
+  <button onclick="App.exportPNG()">결과 그림(PNG)</button>
+</aside>
+
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hint">① 도면 그림을 여세요.</div>
+  <div id="coord"></div>
+</div>
+
+<aside id="right">
+  <div class="sendbox"><button onclick="Auto.send()">✅ 물량산출로 보내기</button><div class="small">체크한 동의 영역이 물량산출 결과표로 들어가요</div></div>
+  <h1>산출 결과</h1>
+  <label><input type="checkbox" id="autoSub" checked> 지붕재·슬라브에서 겹치는 옥탑·배수로·대피소 자동 빼기</label>
+  <div id="check" class="info" style="margin:6px 0">-</div>
+  <h2>산출 대상 동 <span class="small">(체크한 동만 합계에 들어감)</span></h2>
+  <div id="groups"></div>
+  <h2>분류별 합계</h2>
+  <div id="totals"></div>
+  <h2>영역 목록 <span class="small">(이름 눌러 바꾸기)</span></h2>
+  <div id="list"></div>
+</aside>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="auto.js"></script>
+</body>
+</html>
