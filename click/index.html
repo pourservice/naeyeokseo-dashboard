@@ -32,6 +32,12 @@
   .small { font-size: 11px; color: #64748b; }
   .x { width: auto; padding: 0 5px; margin: 0; border: 0; background: none; color: #b91c1c; }
   .nm { cursor: pointer; text-decoration: underline dotted; }
+  .ok { background: #dcfce7; border-color: #22c55e; }
+  .cores { font-size: 11px; color: #475569; margin: 0 0 6px 22px; display: flex; gap: 4px; align-items: center; }
+  .cores input { width: 48px; padding: 1px 3px; }
+  .x.q { color: #d97706; font-weight: 700; }
+  button.mini { width: auto; padding: 1px 6px; margin: 0 1px; font-size: 11px; }
+  button.mini.ok { background: #16a34a; color: #fff; border-color: #16a34a; }
   .autobox { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 6px; }
   button.auto { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 700; text-align: center; }
   button.auto:hover { background: #1d4ed8; }
@@ -77,6 +83,7 @@
   <button data-tool="rect">사각형 (두 모서리)</button>
   <button data-tool="band">배수로 띠 (중심선 → 폭)</button>
   <button data-tool="check">치수 확인 (2점 → 실제 길이)</button>
+  <label style="color:#b45309"><input type="checkbox" id="reviewMode"> 확인 필요로 그리기 (애매한 칸)</label>
   <label><input type="checkbox" id="ortho" checked> 직각 고정 (Shift 누르면 반대로)</label>
   <label><input type="checkbox" id="snapV" checked> 꼭짓점에 붙기</label>
   <label>격자 붙기 <input type="number" id="grid" value="10" min="0" step="5" style="width:70px"> mm</label>
@@ -111,13 +118,16 @@
 <aside id="right">
   <div class="sendbox"><button onclick="Auto.send()">✅ 물량산출로 보내기</button><div class="small">체크한 동의 영역이 물량산출 결과표로 들어가요</div></div>
   <h1>산출 결과</h1>
+  <div id="gate" class="info" style="margin:6px 0">-</div>
   <label><input type="checkbox" id="autoSub" checked> 지붕재·슬라브에서 겹치는 옥탑·배수로·대피소 자동 빼기</label>
   <div id="check" class="info" style="margin:6px 0">-</div>
   <h2>산출 대상 동 <span class="small">(체크한 동만 합계에 들어감)</span></h2>
   <div id="groups"></div>
   <h2>분류별 합계</h2>
   <div id="totals"></div>
-  <h2>영역 목록 <span class="small">(이름 눌러 바꾸기)</span></h2>
+  <h2 style="color:#b45309">확인 필요 <span class="small">(합계에 안 들어감 — 넣기/빼기로 정하기)</span></h2>
+  <div id="review"></div>
+  <h2>영역 목록 <span class="small">(이름 눌러 바꾸기 · <b>?</b> = 확인 필요로)</span></h2>
   <div id="list"></div>
 </aside>
 

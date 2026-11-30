@@ -159,6 +159,7 @@
         for (const o of shapes) {
           if (o === s) continue;
           if ((o.group || '') !== (s.group || '')) continue; // 다른 동 도형은 빼지 않음
+          if (o.noSub) continue; // noSub: 겹쳐도 빼지 않음 (예: 옥탑은 3.7폭으로 그리되 지붕재는 코어 2.8폭만 뺄 때)
           if (o.kind === 'poly' && ['tower', 'shelter', 'drain', 'strip', 'parapet', 'deduct'].includes(o.cat)) {
             const ov = overlapArea(s.pts, o.pts); if (ov < 1) continue;
             sub += ov;

@@ -34,7 +34,7 @@ const S = {
   pairs: [], scaleRef: null, H: null, Hi: null,
   rect: null, // {canvas, X0, Y0, r}
   view: 'photo', cam: { photo: { k: 1, x: 0, y: 0 }, plan: { k: 1, x: 0, y: 0 } },
-  shapes: [], nextId: 1, sel: null, tool: 'none', tmp: [], mouse: null, undo: [], checks: [], excluded: [],
+  shapes: [], nextId: 1, sel: null, tool: 'none', tmp: [], mouse: null, undo: [], checks: [], excluded: [], cores: {},
   drag: null,
 };
 const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -338,15 +338,19 @@ function addShape(s) {
   pushUndo();
   const id = S.nextId++;
   const n = S.shapes.filter(x => x.cat === s.cat).length + 1;
-  S.shapes.push({ ...s, id, group: s.group ?? $('#grp').value.trim(), name: s.name && s.name !== '' ? s.name : `${CATS[s.cat].label.split(' ')[0]} ${n}` });
+  const shp = { ...s, id, group: s.group ?? $('#grp').value.trim(), name: s.name && s.name !== '' ? s.name : `${CATS[s.cat].label.split(' ')[0]} ${n}` };
+  if (!shp.review && $('#reviewMode') && $('#reviewMode').checked) { const m = prompt('무엇을 확인해야 하나요? (예: 계단실 옥탑인지)', '확인 필요'); shp.review = (m && m.trim()) || '확인 필요'; }
+  S.shapes.push(shp);
   S.sel = id; refresh();
 }
 function delSel() { if (!S.sel) return; pushUndo(); S.shapes = S.shapes.filter(s => s.id !== S.sel); S.sel = null; refresh(); }
 
 // ── 결과
-let rows = [];
+let rows = [], reviewRows = [];
 function refresh() {
-  rows = S.H ? C.compute(S.shapes, { autoSubtract: $('#autoSub').checked }) : [];
+  const live = S.shapes.filter(s => !s.review), opt = { autoSubtract: $('#autoSub').checked };
+  rows = S.H ? C.compute(live, opt) : [];
+  reviewRows = S.H ? S.shapes.filter(s => s.review).map(s => ({ ...C.compute([...live.filter(x => (x.group || '') === (s.group || '')), s], opt).find(r => r.id === s.id), memo: s.review })) : [];
   refreshGroups();
   const byCat = {};
   for (const r of rows) { if (S.excluded.includes(r.group)) continue; const b = byCat[r.cat] ||= { A: 0, L: 0, n: 0 }; b.A += r.A; b.L += r.L; b.n++; }
@@ -371,10 +375,42 @@ function refresh() {
     const s = S.shapes.find(x => x.id === r.id);
     lh += `<tr class="${r.id === S.sel ? 'sel' : ''}" onclick="App.selectId(${r.id})"><td><span class="nm" onclick="event.stopPropagation();App.rename(${r.id})">${esc(r.name)}</span><div class="small">${esc(r.note || '')}</div></td><td><span class="nm" onclick="event.stopPropagation();App.regroup(${r.id})">${esc(r.group || '-')}</span></td>
       <td><select onclick="event.stopPropagation()" onchange="App.setCat(${r.id},this.value)" >${Object.entries(CATS).filter(([k]) => s.kind !== 'band' || ['drain', 'strip'].includes(k)).map(([k, v]) => `<option value="${k}" ${k === r.cat ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
-      <td>${r.A.toFixed(2)}</td><td>${r.L.toFixed(2)}</td><td><button class="x" onclick="event.stopPropagation();App.del(${r.id})">✕</button></td></tr>`;
+      <td>${r.A.toFixed(2)}</td><td>${r.L.toFixed(2)}</td><td style="white-space:nowrap"><button class="x q" title="확인 필요로 돌리기" onclick="event.stopPropagation();App.markReview(${r.id})">?</button><button class="x" onclick="event.stopPropagation();App.del(${r.id})">✕</button></td></tr>`;
   }
   $('#list').innerHTML = rows.length ? lh + '</table>' : '<div class="small">아직 영역이 없습니다.</div>';
+  renderReview(); renderGate();
   draw();
+}
+
+// ── 검증 (내보내기 전 꼭 통과)
+// 1) 축척 기준  2) 치수 확인 2개 이상, 모두 ±1% 안  3) 확인 필요 영역이 남아 있으면 안 됨
+// 4) 옥탑을 그린 동은 코어(계단실) 개수를 넣고, 그린 옥탑 수와 같아야 함
+const GATE_TOL = 1;
+function gateProblems() {
+  const p = [];
+  if (!S.H) { p.push('축척·원근 기준이 없어요'); return p; }
+  if (S.checks.length < 2) p.push('치수 확인이 ' + S.checks.length + '개예요 — 가로·세로 전체 치수 등 2개 이상 재 주세요');
+  for (const c of S.checks) { const e = (c.meas - c.mm) / c.mm * 100; if (Math.abs(e) > GATE_TOL) p.push('치수 확인 ' + c.mm.toLocaleString() + 'mm가 ' + (e >= 0 ? '+' : '') + e.toFixed(1) + '% 어긋나요 (±' + GATE_TOL + '% 안이어야 함)'); }
+  if (reviewRows.length) p.push('확인 필요 영역 ' + reviewRows.length + '개 — 넣을지 뺄지 정해 주세요');
+  const groups = [...new Set(S.shapes.filter(s => !s.review).map(s => s.group || ''))].filter(g => !S.excluded.includes(g));
+  for (const g of groups) {
+    const nT = S.shapes.filter(s => (s.group || '') === g && s.cat === 'tower' && !s.review).length;
+    const has = S.cores[g] != null;
+    if (nT && !has) p.push((g || '(동 없음)') + ': 코어(계단실) 개수를 넣어 주세요 (그린 옥탑 ' + nT + '개)');
+    else if (has && S.cores[g] !== nT) p.push((g || '(동 없음)') + ': 코어 ' + S.cores[g] + '개인데 옥탑은 ' + nT + '개 그렸어요 — ' + (nT < S.cores[g] ? '빠진 옥탑이 없는지 확인' : '겹치거나 잘못 그린 옥탑이 없는지 확인'));
+  }
+  return p;
+}
+function renderGate() {
+  const el = $('#gate'); if (!el) return;
+  const p = gateProblems();
+  el.className = 'info ' + (p.length ? 'bad' : 'ok');
+  el.innerHTML = p.length ? '<b>⛔ 아직 내보낼 수 없어요</b><br>· ' + p.map(esc).join('<br>· ') : '<b>✅ 검증 통과</b> — 치수 검산 ' + S.checks.length + '개 ±' + GATE_TOL + '% 안 · 확인 필요 없음 · 코어·옥탑 수 일치';
+}
+function renderReview() {
+  const el = $('#review'); if (!el) return;
+  if (!reviewRows.length) { el.innerHTML = '<div class="small">없음 — 애매한 칸은 지우지 말고 <b>?</b> 를 눌러 여기로 보내 주세요</div>'; return; }
+  el.innerHTML = '<table><tr><th>이름</th><th>동</th><th>A ㎡</th><th>확인할 것</th><th></th></tr>' + reviewRows.map(r => '<tr onclick="App.selectId(' + r.id + ')"><td>' + esc(r.name) + '<div class="small">' + esc(CATS[r.cat].label) + '</div></td><td>' + esc(r.group || '-') + '</td><td>' + r.A.toFixed(2) + '</td><td class="small" style="text-align:left">' + esc(r.memo) + '</td><td style="white-space:nowrap"><button class="mini ok" onclick="event.stopPropagation();App.confirmReview(' + r.id + ')">넣기</button><button class="mini" onclick="event.stopPropagation();App.del(' + r.id + ')">빼기</button></td></tr>').join('') + '</table>';
 }
 function refreshGroups() {
   const groups = [...new Set(S.shapes.map(s => s.group || ''))];
@@ -384,7 +420,8 @@ function refreshGroups() {
     const A = rows.filter(r => r.group === g && !['outer', 'strip', 'deduct'].includes(r.cat));
     const sum = (c) => A.filter(r => r.cat === c).reduce((s, r) => s + r.A, 0);
     const parts = Object.keys(CATS).filter(c => !['outer', 'strip', 'deduct'].includes(c)).map(c => [c, sum(c)]).filter(([, v]) => v > 0).map(([c, v]) => `${CATS[c].label.split(' ')[0]} ${v.toFixed(2)}`).join(' · ');
-    return `<label><input type="checkbox" ${S.excluded.includes(g) ? '' : 'checked'} onchange="App.toggleGroup('${g.replace(/'/g, "\\'")}', this.checked)"> <b>${esc(g || '(동 없음)')}</b> <span class="small">${parts}</span></label>`;
+    const gq = g.replace(/'/g, "\\'"), nT = S.shapes.filter(s => (s.group || '') === g && s.cat === 'tower' && !s.review).length;
+    return `<label><input type="checkbox" ${S.excluded.includes(g) ? '' : 'checked'} onchange="App.toggleGroup('${gq}', this.checked)"> <b>${esc(g || '(동 없음)')}</b> <span class="small">${parts}</span></label><div class="cores">코어(계단실) <input type="number" min="0" step="1" value="${S.cores[g] ?? ''}" placeholder="?" onchange="App.setCores('${gq}', this.value)"> 개 · 그린 옥탑 <b>${nT}</b>개</div>`;
   }).join('');
 }
 const esc = (s) => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -409,7 +446,8 @@ function draw() {
       if (s.kind === 'poly') {
         path(s.pts, true);
         ctx.fillStyle = hexA(col, s.cat === 'outer' ? 0.04 : alpha); ctx.fill();
-        ctx.strokeStyle = col; ctx.lineWidth = sel ? 3 : 1.5; ctx.setLineDash(s.cat === 'outer' ? [6, 4] : []); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = s.review ? '#f59e0b' : col; ctx.lineWidth = sel ? 3 : (s.review ? 2.5 : 1.5); ctx.setLineDash(s.review ? [8, 5] : s.cat === 'outer' ? [6, 4] : []); ctx.stroke(); ctx.setLineDash([]);
+        if (s.review) { const q = W2S(toView(centroid(s.pts))); ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(q[0], q[1] - 26, 11, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 15px Malgun Gothic'; ctx.textAlign = 'center'; ctx.fillText('?', q[0], q[1] - 21); }
       } else {
         const pieces = C.bandPieces(s.pts, s.width, S.shapes.filter(t => t.cat === 'tower' && t.kind === 'poly' && (t.group || '') === (s.group || '')).map(t => t.pts));
         for (const pc of pieces) for (const rc of C.bandRects(pc, s.width)) { path(rc, true); ctx.fillStyle = hexA(col, Math.min(0.85, alpha + 0.3)); ctx.fill(); }
@@ -417,7 +455,7 @@ function draw() {
       }
       if (sel) for (const p of s.pts) { const q = W2S(toView(p)); ctx.fillStyle = '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.fillRect(q[0] - 4, q[1] - 4, 8, 8); ctx.strokeRect(q[0] - 4, q[1] - 4, 8, 8); }
     }
-    if ($('#showLabels').checked) for (const rw of rows) {
+    if ($('#showLabels').checked) for (const rw of [...rows, ...reviewRows]) {
       const s = S.shapes.find(x => x.id === rw.id); if (!s) continue;
       const cpt = s.kind === 'poly' ? centroid(s.pts) : [(s.pts[0][0] + s.pts[1][0]) / 2, (s.pts[0][1] + s.pts[1][1]) / 2];
       const q = W2S(toView(cpt));
@@ -452,15 +490,19 @@ function centroid(P) { let a = 0, x = 0, y = 0; for (let i = 0; i < P.length; i+
 // ── 저장·내보내기
 function download(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 const baseName = () => (S.imgName || '옥상').replace(/\.[^.]+$/, '');
-function saveJSON() { download(baseName() + '_산출.json', JSON.stringify({ v: 1, imgName: S.imgName, img: S.imgData, pairs: S.pairs, scaleRef: S.scaleRef, shapes: S.shapes, nextId: S.nextId, checks: S.checks, excluded: S.excluded }), 'application/json'); }
+function saveJSON() { download(baseName() + '_산출.json', JSON.stringify({ v: 1, imgName: S.imgName, img: S.imgData, pairs: S.pairs, scaleRef: S.scaleRef, shapes: S.shapes, nextId: S.nextId, checks: S.checks, excluded: S.excluded, cores: S.cores }), 'application/json'); }
 $('#fileJson').onchange = (e) => {
   const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-  rd.onload = () => { const o = JSON.parse(rd.result); loadImage(o.img, o.imgName, () => { Object.assign(S, { pairs: o.pairs || [], scaleRef: o.scaleRef, shapes: o.shapes || [], nextId: o.nextId || 1, checks: o.checks || [], excluded: o.excluded || [], sel: null }); updateTransform(); if (S.rect) setView('plan'); refresh(); setTool('pan'); }); };
+  rd.onload = () => { const o = JSON.parse(rd.result); loadImage(o.img, o.imgName, () => { Object.assign(S, { pairs: o.pairs || [], scaleRef: o.scaleRef, shapes: o.shapes || [], nextId: o.nextId || 1, checks: o.checks || [], excluded: o.excluded || [], cores: o.cores || {}, sel: null }); updateTransform(); if (S.rect) setView('plan'); refresh(); setTool('pan'); }); };
   rd.readAsText(f); e.target.value = '';
 };
 function exportCSV() {
+  const probs = gateProblems();
+  if (probs.length && !confirm('검증이 끝나지 않았어요:\n\n· ' + probs.join('\n· ') + '\n\n그래도 저장할까요? (파일에 "미검증"으로 표시돼요)')) return;
   const lines = [['동', '이름', '분류', '산출대상', 'A(㎡)', 'L(m)', '평', '메모'].join(',')];
   for (const r of rows) lines.push([r.group || '', r.name, CATS[r.cat].label, S.excluded.includes(r.group) ? '제외' : 'O', r.A.toFixed(2), r.L.toFixed(2), (r.A / C.PYEONG).toFixed(2), (r.note || '').replace(/,/g, ' ')].join(','));
+  for (const r of reviewRows) lines.push([r.group || '', r.name, CATS[r.cat].label, '확인필요', r.A.toFixed(2), r.L.toFixed(2), (r.A / C.PYEONG).toFixed(2), ('확인 필요: ' + r.memo).replace(/,/g, ' ')].join(','));
+  if (probs.length) lines.push(['', '※ 미검증', '', '제외', '', '', '', probs.join(' / ').replace(/,/g, ' ')].join(','));
   download(baseName() + '_산출.csv', '﻿' + lines.join('\r\n'), 'text/csv');
 }
 function exportPNG() { cv.toBlob(b => download(baseName() + '_산출.png', b, 'image/png')); }
@@ -472,7 +514,10 @@ window.App = {
   rename(id) { const s = S.shapes.find(x => x.id === id); const v = prompt('이름', s.name); if (v) { pushUndo(); s.name = v; refresh(); } },
   setCat(id, c) { const s = S.shapes.find(x => x.id === id); pushUndo(); s.cat = c; refresh(); },
   del(id) { S.sel = id; delSel(); },
-  _state: S, loadImage,
+  _state: S, loadImage, gateProblems: () => gateProblems(),
+  markReview(id) { const s = S.shapes.find(x => x.id === id); const m = prompt('무엇을 확인해야 하나요?', s.review || '확인 필요'); if (m === null) return; pushUndo(); s.review = m.trim() || '확인 필요'; refresh(); },
+  confirmReview(id) { const s = S.shapes.find(x => x.id === id); pushUndo(); delete s.review; refresh(); },
+  setCores(g, v) { if (v === '' || v == null) delete S.cores[g]; else S.cores[g] = Math.max(0, Math.round(+v)); refresh(); },
   toggleGroup(g, on) { S.excluded = S.excluded.filter(x => x !== g); if (!on) S.excluded.push(g); refresh(); },
   regroup(id) { const s = S.shapes.find(x => x.id === id); const v = prompt('동 이름 (예: 208동 1·2·3라인)', s.group || ''); if (v !== null) { pushUndo(); s.group = v.trim(); refresh(); } },
 };

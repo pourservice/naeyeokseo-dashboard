@@ -190,6 +190,8 @@
     Auto.send = function () {
       const out = rows.map(r => ({ group: r.group || '', name: r.name, cat: r.cat, A: r.A, L: r.L, excluded: S.excluded.includes(r.group || '') }));
       if (!out.length) return alert('아직 그린 영역이 없어요.');
+      const probs = App.gateProblems();
+      if (probs.length) return alert('검증이 끝나야 보낼 수 있어요:\n\n· ' + probs.join('\n· '));
       parent.postMessage({ type: 'tk-rows', name: S.imgName, rows: out }, location.origin);
     };
     parent.postMessage({ type: 'tk-ready' }, location.origin);
