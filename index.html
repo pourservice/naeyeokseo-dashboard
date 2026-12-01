@@ -730,6 +730,8 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
       <svg class="ico" viewBox="0 0 24 24"><path d="M4 4h6v7H4z"/><path d="M14 4h6v11h-6z"/><path d="M4 15h6v5H4z"/><path d="M14 19h6"/></svg>검토 대시보드</button>
 
     <div class="sb-group">자동화</div>
+    <button class="sb-link" data-view="takeoff" onclick="goView('takeoff')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg>물량산출<span class="sb-badge">초안</span></button>
     <button class="sb-link" data-view="estimate" onclick="goView('estimate')">
       <svg class="ico" viewBox="0 0 24 24"><path d="M9 3h9l3 3v15H9z"/><path d="M3 8h6v13H3z"/><path d="M12 9h5M12 13h5"/></svg>컨설팅 내역서</button>
     <button class="sb-link" data-view="cross" onclick="goView('cross')">
@@ -783,6 +785,7 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
   </div>
   <div class="wf-bar" id="wfBar">
     <div class="wf-steps">
+      <button class="wf-step" data-n="0" onclick="wfStep(0)"><span class="wf-num">0</span><span class="wf-tit">물량산출</span></button>
       <button class="wf-step active" data-n="1" onclick="wfStep(1)"><span class="wf-num">1</span><span class="wf-tit">현장·물량</span></button>
       <button class="wf-step" data-n="2" onclick="wfStep(2)"><span class="wf-num">2</span><span class="wf-tit">단가·기준</span></button>
       <button class="wf-step" data-n="3" onclick="wfStep(3)"><span class="wf-num">3</span><span class="wf-tit">자동견적</span></button>
@@ -883,6 +886,220 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
         <div class="field" style="max-width:140px;"><label>정렬</label><select id="fltSort" onchange="renderIntake()"><option value="new">최신순</option><option value="old">오래된순</option></select></div>
       </div>
       <div id="intakeBody"><div class="hint-box" style="padding:18px;text-align:center;">GAS 웹앱 URL을 입력하고 [요청 불러오기]를 누르세요.</div></div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       VIEW · 물량산출 (v9.11 초안) — 내역서 앞 단계: 자료 → 선택 → 산출 결과 → 내역서로 보내기
+       ========================================================================= -->
+  <div class="view" id="view-takeoff">
+    <style>
+      #view-takeoff{--tk-ink:#0F172A;--tk-sub:#64748B;--tk-line:#E2E8F0;--tk-soft:#F8FAFC;--tk-blue:#2563EB;--tk-blue-50:#EFF6FF;--tk-blue-100:#DBEAFE;
+        --tk-red:#DC2626;--tk-red-50:#FEF2F2;--tk-sky:#0284C7;--tk-sky-50:#F0F9FF;--tk-green:#16A34A;--tk-green-50:#F0FDF4;--tk-amber:#CA8A04;--tk-amber-50:#FEFCE8;}
+      #view-takeoff *{box-sizing:border-box}
+      /* 머리 카드 */
+      #view-takeoff .tk-hero{background:#fff;border:1px solid var(--tk-line);border-radius:12px;padding:24px 26px;margin-bottom:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+      #view-takeoff .tk-eyebrow{font-size:12px;font-weight:700;color:var(--tk-blue);letter-spacing:.4px;display:flex;align-items:center;gap:8px}
+      #view-takeoff .tk-eyebrow .pill{font-size:11px;font-weight:700;color:#B45309;background:#FFFBEB;border:1px solid #FDE68A;border-radius:999px;padding:1px 8px;letter-spacing:0}
+      #view-takeoff .tk-hero h1{font-size:24px;margin:6px 0 4px;color:var(--tk-ink);letter-spacing:-.4px}
+      #view-takeoff .tk-hero p{color:var(--tk-sub);font-size:13.5px;margin:0}
+      #view-takeoff .tk-kpis{display:flex;gap:10px}
+      #view-takeoff .tk-kpi{background:var(--tk-soft);border:1px solid var(--tk-line);border-radius:10px;padding:10px 16px;min-width:104px}
+      #view-takeoff .tk-kpi i{font-style:normal;font-size:11.5px;color:var(--tk-sub);display:block}
+      #view-takeoff .tk-kpi b{font-size:20px;color:var(--tk-ink);font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+      #view-takeoff .tk-kpi b small{font-size:12px;font-weight:600;color:var(--tk-sub);margin-left:2px}
+      #view-takeoff .tk-steps{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+      #view-takeoff .tk-step{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--tk-line);background:#fff;cursor:pointer;font:inherit;text-align:left;color:var(--tk-sub);transition:border-color .15s,background .15s}
+      #view-takeoff .tk-step:hover{border-color:#BFDBFE;background:var(--tk-blue-50)}
+      #view-takeoff .tk-step .n{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;background:var(--tk-soft);border:1px solid var(--tk-line);color:var(--tk-sub);flex-shrink:0}
+      #view-takeoff .tk-step b{display:block;font-size:13px;color:var(--tk-ink)}
+      #view-takeoff .tk-step span{font-size:11.5px}
+      /* v9.11 초안 4차: 끝난 단계는 연한 초록 체크, 지금 단계만 파랑, 남은 단계는 회색 */
+      #view-takeoff .tk-step.done{background:#FAFAFA}
+      #view-takeoff .tk-step.done .n{background:#DCFCE7;border-color:#BBF7D0;color:#16A34A}
+      #view-takeoff .tk-step.done b{color:#475569}
+      #view-takeoff .tk-step.now{border-color:var(--tk-blue);box-shadow:0 0 0 3px var(--tk-blue-100);background:#fff}
+      #view-takeoff .tk-step.now .n{background:var(--tk-blue);border-color:var(--tk-blue);color:#fff}
+      #view-takeoff .tk-step.now b{color:var(--tk-blue)}
+      /* 공사 동 형 카드 (v9.11 초안 6차) */
+      #view-takeoff .tk-dts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+      @media (max-width:1100px){ #view-takeoff .tk-dts{grid-template-columns:repeat(2,minmax(0,1fr))} }
+      #view-takeoff .tk-dt{position:relative;border:1px solid var(--tk-line);border-radius:10px;padding:8px 10px;background:#fff;min-width:0}
+      #view-takeoff .tk-dt.off{background:#F8FAFC;opacity:.6}
+      #view-takeoff .tk-dt .hd{display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;min-width:0}
+      #view-takeoff .tk-dt .hd input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+      #view-takeoff .tk-dt .hd .ck{width:14px;height:14px;border-radius:4px;border:1.5px solid #CBD5E1;display:inline-flex;align-items:center;justify-content:center;font-size:9px;color:#fff;flex-shrink:0}
+      #view-takeoff .tk-dt:not(.off) .hd .ck{background:#16A34A;border-color:#16A34A}
+      #view-takeoff .tk-dt .hd b{color:var(--tk-ink)}
+      #view-takeoff .tk-dt .hd .nm{color:#334155;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #view-takeoff .tk-dt .x{font-size:11px;font-weight:700;color:var(--tk-blue);background:var(--tk-blue-50);border-radius:5px;padding:0 5px;flex-shrink:0}
+      #view-takeoff .tk-dt .sm{font-size:11px;color:#64748B;margin:4px 0 6px 20px}
+      #view-takeoff .tk-dt .ft{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-left:20px}
+      #view-takeoff .tk-seg{display:inline-flex;background:var(--tk-soft);border:1px solid var(--tk-line);border-radius:7px;padding:2px;gap:1px}
+      #view-takeoff .tk-seg button{font:inherit;font-size:11px;font-weight:600;border:0;background:transparent;color:#64748B;border-radius:5px;padding:3px 8px;cursor:pointer}
+      #view-takeoff .tk-seg button.on{background:#fff;color:var(--tk-blue);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+      #view-takeoff .tk-dt .ln{display:block;width:calc(100% - 20px);margin:6px 0 0 20px;font:inherit;font-size:12px;border:1px solid #BFDBFE;border-radius:7px;padding:5px 8px;background:#F8FBFF}
+      #view-takeoff .tk-dong-cnt{font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:7px 10px;margin-bottom:8px}
+      #view-takeoff .tk-dong-cnt .row{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+      #view-takeoff .tk-dong-cnt label{display:inline-flex;align-items:center;gap:6px;color:#334155;font-weight:600}
+      #view-takeoff .tk-dong-cnt input{width:64px;font:inherit;font-size:13px;font-weight:700;text-align:right;border:1px solid #FCD34D;border-radius:7px;padding:4px 6px;background:#fff}
+      #view-takeoff .tk-dong-cnt small{color:#64748B;font-weight:500}
+      #view-takeoff .tk-dong-in{display:flex;align-items:center;gap:8px}
+      #view-takeoff .tk-dong-in input{flex:1;max-width:420px;font:inherit;font-size:13px;border:1px solid var(--tk-line);border-radius:8px;padding:7px 10px}
+      #view-takeoff .tk-dong-in input:focus{outline:2px solid var(--tk-blue-100);border-color:var(--tk-blue)}
+      #view-takeoff .tk-dong-in .n{font-size:12.5px;font-weight:700;color:var(--tk-blue)}
+      #view-takeoff .tk-dong-st{font-size:12px;color:#475569;margin-top:6px}
+      #view-takeoff .tk-dong-hint{margin-top:6px;flex-basis:100%;font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:6px 10px;margin-bottom:2px}
+      /* 카드 */
+      #view-takeoff .tk-card{background:#fff;border:1px solid var(--tk-line);border-radius:12px;margin-bottom:16px;overflow:hidden}
+      #view-takeoff .tk-card-h{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--tk-line)}
+      #view-takeoff .tk-ico{width:38px;height:38px;border-radius:10px;background:var(--tk-blue-50);color:var(--tk-blue);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+      #view-takeoff .tk-ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      #view-takeoff .tk-card-h h3{font-size:15.5px;margin:0;color:var(--tk-ink)}
+      #view-takeoff .tk-card-h p{font-size:12.5px;color:var(--tk-sub);margin:1px 0 0}
+      #view-takeoff .tk-card-h .tk-act{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+      #view-takeoff .tk-card-b{padding:18px 22px}
+      #view-takeoff .tk-btn{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--tk-line);background:#fff;color:#334155;border-radius:8px;padding:6px 12px;cursor:pointer}
+      #view-takeoff .tk-btn:hover{border-color:#CBD5E1;background:var(--tk-soft)}
+      /* ① 자료 */
+      #view-takeoff .tk-drop{border:1.5px dashed #CBD5E1;border-radius:12px;padding:26px 18px;text-align:center;cursor:pointer;background:linear-gradient(180deg,#FBFDFF,#F8FAFC);transition:all .15s}
+      #view-takeoff .tk-drop:hover,#view-takeoff .tk-drop.over{border-color:var(--tk-blue);background:var(--tk-blue-50)}
+      #view-takeoff .tk-drop .up{width:46px;height:46px;border-radius:50%;background:#fff;border:1px solid var(--tk-line);display:inline-flex;align-items:center;justify-content:center;color:var(--tk-blue);margin-bottom:8px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+      #view-takeoff .tk-drop .up svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      #view-takeoff .tk-drop .t1{font-weight:700;color:var(--tk-ink);font-size:14.5px}
+      #view-takeoff .tk-drop .t1 u{color:var(--tk-blue);text-decoration:none}
+      #view-takeoff .tk-types{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+      #view-takeoff .tk-type{font-size:11.5px;font-weight:600;color:#475569;background:#fff;border:1px solid var(--tk-line);border-radius:6px;padding:2px 8px}
+      #view-takeoff .tk-type.photo{color:#1D4ED8;background:#EFF6FF;border-color:#BFDBFE}
+      .tk-modal{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px}
+      .tk-modal.show{display:flex}
+      .tk-modal .box{background:#fff;border-radius:14px;width:min(1600px,100%);height:min(940px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(15,23,42,.35)}
+      .tk-modal .bar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #E2E8F0;font-size:13px;color:#334155}
+      .tk-modal .bar b{font-size:14.5px;color:#0F172A}
+      .tk-modal .bar .sp{flex:1}
+      .tk-modal iframe{flex:1;border:0;width:100%}
+      #view-takeoff .tk-file .re{font:inherit;font-size:11.5px;font-weight:700;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;border-radius:7px;padding:3px 9px;cursor:pointer;margin-left:8px}
+      #view-takeoff .tk-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--tk-line);border-radius:10px;margin-top:8px;background:#fff}
+      #view-takeoff .tk-file .fi{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;flex-shrink:0}
+      #view-takeoff .tk-file .fn{font-weight:700;font-size:13px;color:var(--tk-ink)}
+      #view-takeoff .tk-file .fm{font-size:12px;color:var(--tk-sub)}
+      #view-takeoff .tk-file .st{margin-left:auto;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px}
+      #view-takeoff .st.ok{color:#15803D;background:var(--tk-green-50);border:1px solid #BBF7D0}
+      #view-takeoff .st.warn{color:#B45309;background:#FFFBEB;border:1px solid #FDE68A}
+      /* ② 선택 */
+      #view-takeoff .tk-presets{display:inline-flex;background:var(--tk-soft);border:1px solid var(--tk-line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+      #view-takeoff .tk-presets button{font:inherit;font-size:12.5px;font-weight:600;border:0;background:transparent;color:#475569;border-radius:7px;padding:6px 12px;cursor:pointer}
+      #view-takeoff .tk-presets button.on{background:#fff;color:var(--tk-blue);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+      #view-takeoff .tk-presets button:hover{color:var(--tk-ink)}
+      #view-takeoff .tk-srow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-top:1px dashed var(--tk-line)}
+      #view-takeoff .tk-srow:first-child{border-top:0;padding-top:0}
+      #view-takeoff .tk-srow .lb{font-size:12.5px;font-weight:700;color:#475569}
+      #view-takeoff .tk-srow .lb small{display:block;font-weight:500;color:#94A3B8;font-size:11px}
+      #view-takeoff .tk-opts{display:flex;gap:6px;flex-wrap:wrap}
+      #view-takeoff .tk-opt{position:relative;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--tk-line);border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;color:#334155;background:#fff;cursor:pointer;user-select:none;transition:all .12s}
+      #view-takeoff .tk-opt input{position:absolute;opacity:0;pointer-events:none}
+      #view-takeoff .tk-opt .dot{width:9px;height:9px;border-radius:3px;background:var(--c,#94A3B8);opacity:.35}
+      #view-takeoff .tk-opt:hover{border-color:#CBD5E1}
+      #view-takeoff .tk-opt.on{border-color:var(--c,var(--tk-blue));background:var(--bg,var(--tk-blue-50));color:var(--tk-ink)}
+      #view-takeoff .tk-opt.on .dot{opacity:1}
+      #view-takeoff .tk-opt .ck{width:15px;height:15px;border-radius:4px;border:1.5px solid #CBD5E1;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#fff}
+      #view-takeoff .tk-opt.on .ck{background:var(--c,var(--tk-blue));border-color:var(--c,var(--tk-blue))}
+      #view-takeoff .tk-opt.dong{font-weight:700}
+      #view-takeoff .tk-opt .x{font-size:11px;font-weight:700;color:var(--tk-blue);background:var(--tk-blue-50);border-radius:5px;padding:0 5px}
+      /* 선택 칸 4개를 가로로 (v9.11 초안 3차) */
+      #view-takeoff .tk-sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 0;border-top:1px dashed var(--tk-line)}
+      #view-takeoff .tk-scell{border:1px solid var(--tk-line);border-radius:10px;padding:8px 10px;background:#fff;min-width:0}
+      #view-takeoff .tk-scell .lb{font-size:11.5px;font-weight:700;color:#475569;margin-bottom:6px}
+      #view-takeoff .tk-scell .lb small{font-weight:500;color:#94A3B8;font-size:10.5px}
+      #view-takeoff .tk-scell .tk-opts{gap:4px}
+      #view-takeoff .tk-scell .tk-opt{font-size:11.5px;padding:4px 8px;gap:5px;border-radius:7px}
+      #view-takeoff .tk-scell .tk-opt .ck{width:12px;height:12px;font-size:8px}
+      @media (max-width:900px){ #view-takeoff .tk-sgrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+      #view-takeoff .tk-link{font:inherit;font-size:12px;font-weight:600;border:0;background:none;color:var(--tk-blue);cursor:pointer;padding:4px 6px}
+      #view-takeoff .tk-tip{font-size:12px;color:var(--tk-sub);line-height:1.7;margin-top:10px;background:var(--tk-soft);border-radius:8px;padding:8px 12px}
+      /* ③ 표 */
+      #view-takeoff .tk-tw{overflow-x:auto}
+      #view-takeoff table.tk-t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+      #view-takeoff table.tk-t th{font-size:11.5px;font-weight:700;color:#475569;background:var(--tk-soft);padding:7px 6px;border-bottom:1px solid var(--tk-line);white-space:nowrap;text-align:center}
+      #view-takeoff table.tk-t th.fam{border-top:3px solid var(--c);color:var(--tk-ink);font-size:12.5px;background:var(--bg)}
+      #view-takeoff table.tk-t th.sub{background:var(--bg);color:#64748B;font-weight:600}
+      #view-takeoff table.tk-t td{padding:5px 6px;border-bottom:1px solid #F1F5F9;text-align:center;white-space:nowrap}
+      #view-takeoff table.tk-t tbody tr:hover td{background:#FBFDFF}
+      #view-takeoff table.tk-t input{font:inherit;border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;color:var(--tk-ink);outline:none}
+      #view-takeoff table.tk-t input:hover{border-color:var(--tk-line);background:#fff}
+      #view-takeoff table.tk-t input:focus{border-color:var(--tk-blue);background:#fff;box-shadow:0 0 0 3px var(--tk-blue-100)}
+      #view-takeoff table.tk-t input.n{width:74px;text-align:right;font-variant-numeric:tabular-nums}
+      #view-takeoff table.tk-t input.nm{width:120px;font-weight:700}
+      #view-takeoff table.tk-t input.ln{width:100px}
+      #view-takeoff table.tk-t input[type=checkbox]{width:16px;height:16px;accent-color:var(--tk-blue)}
+      #view-takeoff table.tk-t tr.off td{opacity:.4}
+      #view-takeoff table.tk-t .offc{opacity:.32}
+      #view-takeoff table.tk-t tfoot td{font-weight:800;color:var(--tk-ink);background:var(--tk-soft);border-top:1px solid var(--tk-line);border-bottom:0;font-variant-numeric:tabular-nums;padding:9px 6px}
+      #view-takeoff .tk-mul{font-size:11px;font-weight:800;color:var(--tk-blue);background:var(--tk-blue-50);border-radius:5px;padding:1px 5px}
+      #view-takeoff .tk-src{font-size:11.5px;color:#94A3B8;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+      #view-takeoff .tk-del{border:0;background:none;color:#CBD5E1;cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px}
+      #view-takeoff .tk-del:hover{color:var(--tk-red);background:var(--tk-red-50)}
+      #view-takeoff .tk-empty{padding:30px;text-align:center;color:var(--tk-sub);font-size:13px}
+      /* ④ 보내기 */
+      #view-takeoff .tk-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+      #view-takeoff .tk-tile{border:1px solid var(--tk-line);border-radius:12px;padding:14px 16px;background:#fff;position:relative;overflow:hidden}
+      #view-takeoff .tk-tile:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+      #view-takeoff .tk-tile .to{font-size:12px;color:var(--tk-sub);display:flex;align-items:center;gap:6px}
+      #view-takeoff .tk-tile .to b{color:var(--tk-ink)}
+      #view-takeoff .tk-tile .big{font-size:26px;font-weight:800;color:var(--tk-ink);letter-spacing:-.6px;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+      #view-takeoff .tk-tile .big small{font-size:13px;font-weight:700;color:var(--tk-sub);margin-left:3px}
+      #view-takeoff .tk-tile .al{font-size:12px;color:var(--tk-sub);font-variant-numeric:tabular-nums}
+      #view-takeoff .tk-go{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;border-radius:12px;background:linear-gradient(90deg,#EFF6FF,#F8FAFC);border:1px solid #DBEAFE}
+      #view-takeoff .tk-go .gbtn{font:inherit;font-size:14.5px;font-weight:800;border:0;border-radius:10px;padding:11px 22px;background:var(--tk-blue);color:#fff;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,.25);display:inline-flex;align-items:center;gap:8px}
+      #view-takeoff .tk-go .gbtn:hover{background:#1D4ED8}
+      #view-takeoff .tk-go .gbtn:disabled{background:#94A3B8;box-shadow:none;cursor:default}
+      #view-takeoff .tk-go .gt{font-size:12.5px;color:#334155;line-height:1.6}
+      #view-takeoff .tk-go .gt b{color:var(--tk-ink)}
+      #view-takeoff .tk-warn{margin-top:12px;font-size:12px;color:#64748B;display:flex;gap:8px;align-items:flex-start}
+      @media (max-width:900px){ #view-takeoff .tk-hero{grid-template-columns:1fr} #view-takeoff .tk-steps{grid-template-columns:repeat(2,1fr)} #view-takeoff .tk-srow{grid-template-columns:1fr;gap:6px} }
+    </style>
+
+    <div class="tk-hero">
+      <div>
+        <div class="tk-eyebrow">STEP 0 · 내역서 앞 단계 <span class="pill">초안</span></div>
+        <h1>물량산출</h1>
+        <p>도면 자료에서 동별 면적·둘레를 모으고, 필요한 공종만 골라 컨설팅 내역서로 바로 보냅니다.</p>
+      </div>
+      <div class="tk-kpis" id="tkKpis"></div>
+      <div class="tk-steps" id="tkSteps"></div>
+    </div>
+
+    <div class="tk-card" id="tkCard2">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
+        <div><h3>무엇을 구할지 선택</h3><p>체크와 버튼만 — 끈 항목은 내역서로 넘어가지 않아요</p></div></div>
+      <div class="tk-card-b" id="tkSel"></div>
+    </div>
+
+    <div class="tk-card" id="tkCard1">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/></svg></div>
+        <div><h3>자료 올리기</h3><p>사진은 원근을 자동으로 펴고 영역을 찍어 산출 · CAD·PDF 면적산출표는 바로 읽어요</p></div>
+        <div class="tk-act"><button class="tk-btn" id="tkLastBtn" onclick="tkLoadLast()" style="display:none">지난 작업 불러오기</button><button class="tk-btn" onclick="tkAddRow()">＋ 동 직접 추가</button><button class="tk-btn" onclick="tkClear()">초기화</button></div></div>
+      <div class="tk-card-b">
+        <div class="tk-drop" id="tkDrop" onclick="tkPick()">
+          <div class="up"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg></div>
+          <div class="t1">파일을 끌어다 놓거나 <u>눌러서 선택</u></div>
+          <div class="tk-types"><span class="tk-type">DWG · DXF</span><span class="tk-type">PDF (글자 있는)</span><span class="tk-type">클릭산출 CSV</span><span class="tk-type photo">📷 사진 — 원근 자동 보정</span></div>
+        </div>
+        <input id="tkFile" type="file" multiple accept=".dwg,.dxf,.pdf,.csv,.jpg,.jpeg,.png" style="display:none" onchange="tkReadFiles(this.files)">
+        <div id="tkFiles"></div>
+      </div>
+    </div>
+
+    <div class="tk-card" id="tkCard3">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></div>
+        <div><h3>동별 산출 결과</h3><p>A = 면적(㎡) · L = 둘레(m) · 숫자를 눌러 바로 고칠 수 있어요</p></div></div>
+      <div class="tk-tw" id="tkTable"></div>
+    </div>
+
+    <div class="tk-card" id="tkCard4">
+      <div class="tk-card-h"><div class="tk-ico"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></div>
+        <div><h3>검토 → 내역서로 보내기</h3><p>내역서 동별 입력의 어느 칸으로 얼마가 들어가는지 확인하세요</p></div></div>
+      <div class="tk-card-b" id="tkSendBox"></div>
     </div>
   </div>
 
@@ -4823,9 +5040,9 @@ function wfApplyPanels(){
   var n=window.__wf||1; if(n===4||n===5) return; var map={1:'A',2:'B',3:'C'};
   document.querySelectorAll('#view-estimate .wf-panel').forEach(function(pn){ pn.style.display=(pn.getAttribute('data-wf')===map[n])?'block':'none'; });
 }
-function wfStep(n){ window.__wf=n; if(n===4){ showView('cross'); } else if(n===5){ showView('final'); } else { showView('estimate'); } }
+function wfStep(n){ window.__wf=n; if(n===0){ showView('takeoff'); return; } if(n===4){ showView('cross'); } else if(n===5){ showView('final'); } else { showView('estimate'); } }
 function wfSyncBar(){
-  var n=window.__wf||1;
+  var n=(window.__wf===0)?0:(window.__wf||1);   /* v9.11 초안: 0 = 물량산출 */
   document.querySelectorAll('.wf-step').forEach(function(b){ var k=+b.getAttribute('data-n'); b.classList.toggle('active',k===n); b.classList.toggle('done',k<n); });
   wfSummary();
 }
@@ -4892,6 +5109,7 @@ function showView(v){
   else if(v==='final'){ window.__wf=5; try{ renderFinalPreview(); }catch(e){ console.error('renderFinalPreview',e); } }
   else if(v==='estimate'){ if(!window.__wf||window.__wf===4||window.__wf===5) window.__wf=1; wfApplyPanels(); }
   else if(v==='pricelog'){ try{ renderPcHist(); }catch(e){ console.error('renderPcHist',e); } }
+  else if(v==='takeoff'){ window.__wf=0; try{ tkRender(); }catch(e){ console.error('tkRender',e); } }   /* v9.11 초안: 물량산출 */
   try{ wfSyncBar(); }catch(e){}
   /* ── v6.9 셸 동기화: 사이드바 활성·톱바 제목·wf바 표시·홈 갱신 ── */
   try{ nfShellSync(v); }catch(e){}
@@ -4899,7 +5117,7 @@ function showView(v){
   window.scrollTo(0,0);
 }
 /* URL 해시로 화면 바로 열기 — 예: …/#dash → 검토 대시보드로 바로 이동 */
-function nfHashView(){ var h=''; try{ h=decodeURIComponent((location.hash||'').replace(/^#/,'')).trim().toLowerCase(); }catch(e){} var map={dash:'dash',dashboard:'dash','검토':'dash','검토대시보드':'dash',home:'home','홈':'home',estimate:'estimate','내역서':'estimate',cross:'cross','물량검증':'cross',master:'master',history:'history',final:'final'}; if(/^card=/.test(h)) return 'dash'; return map[h]||null; }
+function nfHashView(){ var h=''; try{ h=decodeURIComponent((location.hash||'').replace(/^#/,'')).trim().toLowerCase(); }catch(e){} var map={dash:'dash',dashboard:'dash','검토':'dash','검토대시보드':'dash',home:'home','홈':'home',estimate:'estimate','내역서':'estimate',cross:'cross','물량검증':'cross',takeoff:'takeoff','물량산출':'takeoff',master:'master',history:'history',final:'final'}; if(/^card=/.test(h)) return 'dash'; return map[h]||null; }
 /* v8.9: …/#card=<카드id> → 검토 대시보드에서 그 카드 상세 바로 열기 (OS 처리·진행 현황에서 클릭) */
 function nfHashCard(h){ var m=String(h||'').match(/^#card=([^&#]+)/); try{ return m?decodeURIComponent(m[1]):''; }catch(e){ return ''; } }
 function nfOpenCardById(id){ if(!id) return; var t0=Date.now(); (function tick(){ try{ if(window.NF_DASH&&NF_DASH.allCards().some(function(x){ return String(x.id)===String(id); })){ try{ showView('dash'); }catch(_){} if(NF_DASH.openCard(id)) return; } }catch(e){}
@@ -4908,7 +5126,7 @@ window.addEventListener('hashchange', function(){ var cid=nfHashCard(location.ha
 /* ============================================================
    v6.9 앱 셸 헬퍼 (홈·사이드바·톱바) — 기존 로직 미변경
    ============================================================ */
-var NF_VIEW_TITLES={home:'홈',intake:'요청 인입함',dash:'검토 대시보드',estimate:'컨설팅 내역서',cross:'물량검증',final:'발행·검토방',history:'발행이력',pricelog:'단가 변경이력',master:'기준정보 · 마스터 DB'};
+var NF_VIEW_TITLES={home:'홈',intake:'요청 인입함',dash:'검토 대시보드',takeoff:'물량산출',estimate:'컨설팅 내역서',cross:'물량검증',final:'발행·검토방',history:'발행이력',pricelog:'단가 변경이력',master:'기준정보 · 마스터 DB'};
 function nfShellSync(v){
   /* 사이드바 활성 상태 */
   document.querySelectorAll('.app-sidebar .sb-link').forEach(function(a){
@@ -4922,7 +5140,7 @@ function nfShellSync(v){
   /* 톱바 제목 */
   var tt=document.getElementById('tbTitle'); if(tt) tt.textContent=NF_VIEW_TITLES[v]||'';
   /* wf바(견적/물량검증 전용) 표시 제어 */
-  var wb=document.getElementById('wfBar'); if(wb) wb.style.display=(v==='estimate'||v==='cross'||v==='final')?'':'none';
+  var wb=document.getElementById('wfBar'); if(wb) wb.style.display=(v==='takeoff'||v==='estimate'||v==='cross'||v==='final')?'':'none';
   /* 홈 진입 시 KPI·목록 재계산 */
   if(v==='home'){ try{ renderHome(); }catch(e){ console.error('renderHome',e); } }
   /* 모바일: 이동 후 사이드바 닫기 */
@@ -6395,7 +6613,7 @@ const NF_FB_DEFAULT={
 function nfReadCfg(){ try{ const s=localStorage.getItem(FB_CFG_KEY); if(s) return JSON.parse(s); }catch(e){} return (NF_FB_DEFAULT&&NF_FB_DEFAULT.projectId)?NF_FB_DEFAULT:null; }
 /* ===== 자동 버전 갱신 — 새 버전이 배포되면 모든 PC가 옛 캐시를 버리고 최신본을 자동으로 받도록 =====
    (배포할 때마다 APP_VER를 올립니다. 최신본을 연 PC가 이 버전을 클라우드에 올리면, 옛 버전 PC는 감지 후 1회 새로고침) */
-const APP_VER='2026-11-24-sync45';
+const APP_VER='2026-11-26-sync46';
 function nfAutoUpdate(v){
   try{
     if(!v || String(v)<=APP_VER) return;                 // 내가 이미 최신이거나 더 새로움 → 무시
@@ -6904,6 +7122,42 @@ async function maybeSheetLog(r, newStatus, viaSave){
   const base = key==='draftSent' ? '초안본 완료' : '최종본 완료';
   await sheetLog(r, base+' '+seq+'차');
 }
+/* ---------- v9.10: 최종본 메일 발송 → 구글시트 「최종본 요약」(현장 1줄) + 「최종본 실행단가」(공종 1줄) ----------
+   카드에 저장된 실행단가(r.exec — 작성 화면에서 올릴 때 저장)를 보냄. 최종본이 바뀌어 다시 보내면 N차 + '변경' 표시 → 계약서 다시 작성용 */
+function nfExecSig(ex){ const s=JSON.stringify([(ex.lines||[]).map(l=>[l.name,l.spec,l.qty,l.unit,l.price,l.amt]), ex.total||0]); let h=0; for(let i=0;i<s.length;i++){ h=((h<<5)-h+s.charCodeAt(i))|0; } return String(h>>>0)+'_'+s.length; }
+function nfExecShort(ex){ return (ex.lines||[]).map(l=>[l.name+(l.spec?'('+l.spec+')':''), l.qty, l.unit, l.price, l.amt]); }
+function nfExecDiffText(prevL, ex){   /* 바뀐 공종만 한 줄씩 */
+  const P={}; (prevL||[]).forEach(x=>{ P[x[0]]=x; }); const out=[], seen={}, f=v=>Number(v||0).toLocaleString('ko-KR');
+  nfExecShort(ex).forEach(x=>{ seen[x[0]]=1; const p=P[x[0]]; if(!p) out.push('+ '+x[0]+' '+f(x[1])+x[2]+' X '+f(x[3])+'원 (추가)'); else if(p[1]!==x[1]||p[3]!==x[3]||p[4]!==x[4]) out.push('· '+x[0]+' '+f(p[1])+'→'+f(x[1])+x[2]+', 단가 '+f(p[3])+'→'+f(x[3])+'원'); });
+  Object.keys(P).forEach(k=>{ if(!seen[k]) out.push('- '+k+' (빠짐)'); });
+  return out;
+}
+async function nfExecOnFinalMail(cur, info){
+  if(!cur) return {ok:false, why:'nocard'};
+  const ex=cur.exec;
+  if(!ex || !Array.isArray(ex.lines) || !ex.lines.length) return {ok:false, why:'noexec'};
+  const relay=nfRelayUrl(); if(!relay) return {ok:false, why:'norelay'};
+  info=info||{};
+  const sig=nfExecSig(ex), hist=Array.isArray(cur._execSent)?cur._execSent:[], prev=hist.length?hist[hist.length-1]:null;
+  const seq=hist.length+1, change=!prev?'신규':(prev.sig===sig?'동일':'변경');
+  const reqTxt=(cur.req||'').trim(); let company=reqTxt, manager=''; const sp=reqTxt.indexOf(' '); if(sp>0){ company=reqTxt.slice(0,sp); manager=reqTxt.slice(sp+1).trim(); }
+  const d=new Date(), p=x=>String(x).padStart(2,'0');
+  const dateStr=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()), ts=dateStr+' '+p(d.getHours())+':'+p(d.getMinutes());
+  const ver='최종본 '+seq+'차', scope=(ex.scope||cur.scope||cur.proj||'').trim();
+  /* 최종본 요약: 기록시각·발행일·현장명·주소·업체·담당자·공사범위·면적㎡·금액·내역서링크·발행번호·작성번호·버전·변경여부·이전금액·최종본표시·첨부엑셀·카드ID */
+  const summary=[ts, dateStr, cur.site||'', (cur.addr||'').trim(), company, manager, scope, Number(ex.area)||0, Number(ex.total)||0, info.link||'', ex.rptId||'', cur.workNo||'', ver, change, prev?(Number(prev.total)||0):'', 'Y', (info.xlsNames||[]).join(', '), cur.id||''];
+  /* 최종본 실행단가: 기록시각·현장명·발행번호·버전·공종·규격·수량·단위·단가·금액·총액·카드ID */
+  const rows=ex.lines.map(l=>[ts, cur.site||'', ex.rptId||'', ver, l.name, l.spec||'', Number(l.qty)||0, l.unit||'', Number(l.price)||0, Number(l.amt)||0, Number(ex.total)||0, cur.id||'']);
+  try{ await fetch(relay,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({execLog:{summary, rows}})}); }catch(e){ return {ok:false, why:'net'}; }
+  cur._execSent=hist.concat([{at:d.toISOString(), sig, total:Number(ex.total)||0, seq, l:nfExecShort(ex)}]).slice(-20);
+  return {ok:true, seq, change, prev, ver};
+}
+try{ window.nfExecOnFinalMail=nfExecOnFinalMail; }catch(_){}
+function nfCopyExec(id){ try{ const r=reviews.find(x=>x&&String(x.id)===String(id)); if(!r||!r.exec||!r.exec.text) return; const t='- 실행단가 : '+r.exec.text;
+  const done=()=>toast('실행단가를 복사했어요 — 잔디에 붙여넣으세요');
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done,()=>{ prompt('복사해서 쓰세요',t); });
+  else prompt('복사해서 쓰세요',t); }catch(e){} }
+try{ window.nfCopyExec=nfCopyExec; }catch(_){}
 async function jandiTest(){
   saveJandiSettings();
   const st=document.getElementById('jandiState');
@@ -7554,11 +7808,26 @@ function nfMailDialog(r,f0){
       await saveCard('📧 메일 발송 완료\n- 받는 사람: '+to+'\n- 제목: '+$1('mlSubj').value);   /* v8.6: 기록은 간단히 — 받는 사람·제목만 */
       try{ const mh=nfMailHookUrl(); if(mh && $1('mlTpl').value==='final'){ const who=(typeof lastAuthor!=='undefined'&&lastAuthor)?lastAuthor:'';
           jandiNotify('📧 최종본 메일 발송 완료 — '+(r.site||'(현장)'), {title:'📧 '+(r.site||'현장')+' 최종본 발송', desc:('받는 사람: '+to+'\n제목: '+$1('mlSubj').value+(r.workNo?('\n작성번호: '+r.workNo):'')+(who?('\n발송: '+who):'')).slice(0,400)}, mh); } }catch(_){}   /* v9.2 */
+      /* v9.10: 최종본 메일 → 실행단가·요약을 구글시트로 (파트너스 앱·계약서용). 최종본이 바뀌어 다시 보내면 N차 + 잔디 변경 알림 */
+      let execMsg='';
+      if($1('mlTpl').value==='final'){ try{
+        const cur=reviews.find(x=>x.id===r.id)||r;
+        const xl=parts.filter(p=>/\.xls[xm]?$/i.test(p.name||''));
+        const g=xl.find(p=>p.gdriveId);
+        const res=await nfExecOnFinalMail(cur, {link:(g&&typeof nfGdViewUrl==='function')?nfGdViewUrl(g.gdriveId):'', xlsNames:xl.map(p=>p.name)});
+        if(res.ok){ await save();
+          execMsg=' · 시트에 '+res.ver+' 기록';
+          if(res.change==='변경'){ const mh2=nfMailHookUrl()||nfHookUrl(); const f=v=>Number(v||0).toLocaleString('ko-KR');
+            const df=nfExecDiffText(res.prev&&res.prev.l, cur.exec);
+            if(mh2) jandiNotify('🔁 최종본 변경 — '+(cur.site||'(현장)')+' ('+res.ver+') · 계약서 다시 작성 필요', {title:'🔁 '+(cur.site||'현장')+' 최종본 변경', desc:('금액: '+f(res.prev&&res.prev.total)+'원 → '+f(cur.exec.total)+'원\n'+(df.length?('바뀐 공종\n'+df.join('\n')+'\n'):'')+'→ 바뀐 정보를 시트에 다시 보냈어요 (계약서 다시 작성)').slice(0,600)}, mh2);
+            execMsg+=' (변경 알림 보냄)'; }
+        } else if(res.why==='noexec'){ execMsg=' · ⚠ 실행단가 없음 — 작성 화면에서 최종본으로 다시 올리면 시트에 기록돼요'; }
+      }catch(e){ console.warn('[실행단가 시트]',e); } }
       /* 발송에 쓴 새 메일 주소는 주소록에 자동 저장(업체 = 카드 요청사) → 다음부터 업체명으로 바로 검색 */
       try{ const o=nfCtGet(); const have=new Set(o.list.map(x=>String(x.e).toLowerCase())); let add=0;
         (to+','+($1('mlCc').value||'')).split(/[,;]/).map(x=>x.trim()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).forEach(e=>{ if(!have.has(e.toLowerCase())){ have.add(e.toLowerCase()); o.list.push({c:(r.req||r.site||'').trim(), n:'', d:'메일 발송 때 자동 저장', e}); add++; } });
         if(add){ o.at=new Date().toISOString(); o.by=lastAuthor||''; nfCtSave(o); } }catch(_){}
-      close(); toast('메일을 보냈어요 (첨부 '+atts.length+'개)'); if(oldSrv) alert('메일은 보냈지만 발송 서버가 옛 버전이라 첫 파일만 첨부됐어요.\nGitHub의 netformconsulting-mail 저장소에 새 send.js를 올려 주세요.');
+      close(); toast('메일을 보냈어요 (첨부 '+atts.length+'개)'+execMsg); if(oldSrv) alert('메일은 보냈지만 발송 서버가 옛 버전이라 첫 파일만 첨부됐어요.\nGitHub의 netformconsulting-mail 저장소에 새 send.js를 올려 주세요.');
     }catch(e){ if(mlBodyBefore!=null) $1('mlBody').value=mlBodyBefore; console.error('[mail]',e); alert('메일 발송 실패: '+(e&&e.message?e.message:e)); btn.disabled=false; btn.textContent='📧 발송'; }
   };
 }
@@ -7850,6 +8119,10 @@ function __renderDetailInner(){
       ${r.amt?`<span><b>금액</b> ${esc(r.amt)}</span>`:''}${r.finalAmt?`<span><b>최종금액</b> <span style="font-weight:600;color:var(--ink)">${esc(r.finalAmt)}</span></span>`:''}${r.rev?`<span><b>검토자</b> ${esc(r.rev)}</span>`:''}${r.workNo?`<span><b>작성번호</b> ${esc(r.workNo)}</span>`:''}<span><b>공사범위</b> ${(r.proj||r.scope||'').trim()?esc((r.proj||r.scope||'').trim()):'미입력'}</span>
       <span style="cursor:pointer;color:var(--accent)" id="dEdit">현장정보 편집 ↗</span></div>
     ${nfRateBoxHtml(r,'margin-bottom:13px;')}
+    ${(r.exec&&r.exec.text)?`<div style="margin:-4px 0 13px;border:1px solid #DBE5F5;background:#F7FAFF;border-radius:10px;padding:8px 11px;font-size:12.5px;line-height:1.6;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;"><b style="color:#2563EB;">실행단가</b><span style="color:#8793a3;font-size:11px;">${esc(String(r.exec.fileName||''))}${(Array.isArray(r._execSent)&&r._execSent.length)?' · 시트 '+r._execSent.length+'차 보냄':''}</span>
+      <button class="mini-btn" style="margin-left:auto;" onclick="event.stopPropagation();nfCopyExec('${esc(String(r.id))}')">📋 복사</button></div>
+      <div style="color:#212A3E;word-break:keep-all;">${esc(r.exec.text)}</div></div>`:''}
     ${latestBox}
     ${(function(){
       const n=(r.notes||'').trim();
@@ -8796,10 +9069,15 @@ window.NF_DASH = {
     if(o.rptId){ r.rptIds=Array.isArray(r.rptIds)?r.rptIds:[]; if(r.rptIds.indexOf(o.rptId)<0) r.rptIds.push(o.rptId); }   /* v8.7: 이 카드로 올린 발행본 기록 → 이름 바꿀 때 같이 */   /* v8.7: 최종본으로 올리면 카드도 '최종본 검토'로 */
     if(false && o.addNotes){ const cur=String(r.notes||'').split(/\n/).map(x=>x.trim()).filter(Boolean); String(o.addNotes).split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>{ if(cur.indexOf(x)<0) cur.push(x); }); r.notes=cur.join('\n'); }   /* v8.7: 검토방 추가 특이사항 → 카드 특이사항에도 반영 */
     if(o.finalAmt) r.finalAmt=o.finalAmt; if(Array.isArray(o.rates)&&o.rates.length) r.rates=o.rates;
+    let execChanged=null;   /* v9.10: 이미 최종본 메일로 보낸 현장인데 실행단가·금액이 바뀐 최종본이 올라오면 → 잔디 미리 알림 */
+    try{ if(o.exec && Array.isArray(r._execSent) && r._execSent.length){ const last=r._execSent[r._execSent.length-1]; if(last && last.sig!==nfExecSig(o.exec)) execChanged=last; } }catch(_){}
+    if(o.exec && Array.isArray(o.exec.lines) && o.exec.lines.length) r.exec=o.exec;   /* v9.10: 실행단가 (최종본 메일 때 시트로) */
     if(o.workNo && !r.workNo) r.workNo=o.workNo;   /* v8.9: 작성번호 (예전 카드는 처음 재첨부 때 붙음) */
     if(o.author){ lastAuthor=o.author; try{ await store.set(AKEY,o.author); }catch(_){} }
     await save(); render(); openDetail(r);
     try{ const tags=[...new Set(((o.text||'').match(/(?<![A-Za-z0-9._%+\-])@([가-힣A-Za-z0-9_]+)/g)||[]))]; if(tags.length && nfHookUrl()){ jandiNotify(tags.join(' ')+' 재발행 검토 요청 — '+(r.site||'(현장)'), {title:'📋 '+(r.site||'현장')+' '+(o.title||'수정본 재발행'), desc:((o.author?('작성자: '+o.author+'\n'):'')+(o.text||'')).slice(0,300)}); } if(tags.length) nfMentionNotify(tags, r.site, '[재발행] '+(o.title||'')+'\n'+(o.text||''), o.author); }catch(_){}
+    try{ if(execChanged){ const mh=nfMailHookUrl()||nfHookUrl(); const f=v=>Number(v||0).toLocaleString('ko-KR'); const df=nfExecDiffText(execChanged.l, r.exec);
+      if(mh) jandiNotify('⚠ 최종본 수정본 올라옴 — '+(r.site||'(현장)')+' · 발송된 최종본과 달라요', {title:'⚠ '+(r.site||'현장')+' 최종본 수정', desc:('보낸 금액: '+f(execChanged.total)+'원 → 새 금액: '+f(r.exec.total)+'원\n'+(df.length?('바뀐 공종\n'+df.join('\n')+'\n'):'')+'→ 최종본 메일을 다시 보내면 바뀐 정보가 시트로 재전송돼요 (계약서 다시 작성)'+(o.author?('\n작성자: '+o.author):'')).slice(0,600)}, mh); } }catch(_){}
     toast('‘'+(r.site||'현장')+'’ 카드에 '+(o.title||'수정본')+'을(를) 올렸어요 — 최신 내역서로 표시됩니다');
     return true;
   },
@@ -8808,6 +9086,7 @@ window.NF_DASH = {
     const now=new Date().toISOString();
     const rev={ id:'r'+Date.now()+rand(), workNo:data.workNo||'', site:data.site||'(현장명)', req:data.req||'', addr:data.addr||'', proj:data.proj||'', scope:data.scope||'', finalAmt:data.finalAmt||'', gong:data.gong||'POUR 슬라브',
       rates:(Array.isArray(data.rates)&&data.rates.length)?data.rates:null,
+      exec:(data.exec && Array.isArray(data.exec.lines) && data.exec.lines.length)?data.exec:null,   /* v9.10 */
       rptIds:(data.rptId?[data.rptId]:[]),
       due:data.due||'', amt:data.amt||'', rev:'', status:(data.stage==='최종본'?'final':'draft'), notes:data.notes||data.memo||'', checks:{draft:{},final:{}},
       comments:[{ id:'c'+Date.now()+rand(), author:'내역서 자동화', ts:now,
@@ -8927,6 +9206,24 @@ function nfCheckIssuedBeforeSend(){
   return confirm('발행 없이 그냥 검토방에 올릴까요?\n(발행이력에는 저장되지 않아요)');
 }
 window.nfCheckIssuedBeforeSend=nfCheckIssuedBeforeSend;
+/* v9.10: 실행단가 목록 — compute() 결과를 읽기만 함 (엑셀·금액 계산에는 관여 안 함)
+   잔디 「실행단가」 문장 + 구글시트 「최종본 실행단가/최종본 요약」 + 파트너스 앱 연동용 */
+function nfBuildExecLines(d){
+  const RL={shingle:'싱글',dual:'슬라브',drain:'배수로',metal:'금속기와',pvc:'PVC',metalpaint:'박공지붕'};
+  const r2=x=>Math.round((Number(x)||0)*100)/100, n0=x=>Math.round(Number(x)||0);
+  const lines=[]; let area=0;
+  ((d&&d.works)||[]).forEach(w=>{ if(!w||!(w.qty>0)||!(w.sum>0)) return; area+=w.qty;
+    lines.push({name:(w.lbl||RL[w.key]||w.spec||w.name), spec:'', qty:r2(w.qty), unit:'㎡', price:n0(w.sum/w.qty), amt:n0(w.sum), kind:'work'}); });
+  if(d&&d.wallWork&&d.wallWork.qty>0&&d.wallWork.sum>0){ const w=d.wallWork; lines.push({name:'벽체도포', spec:'', qty:r2(w.qty), unit:'㎡', price:n0(w.sum/w.qty), amt:n0(w.sum), kind:'wall'}); }
+  ((d&&d.unitItems)||[]).forEach(u=>{ if(!u||!(u.qty>0)||!(u.amt>0)) return; lines.push({name:String(u.label||''), spec:'', qty:r2(u.qty), unit:(u.u||'㎡'), price:n0(u.price), amt:n0(u.amt), kind:'unit'}); });
+  ((d&&d.extraItems)||[]).forEach(e=>{ if(!e) return; const q=Number(e.q)||0, a=Number(e.amt)||0; if(!(q>0)||!(a>0)) return;
+    lines.push({name:String(e.n||'').replace(/\s*\((기본|인상)\)\s*$/,''), spec:String(e.s||''), qty:r2(q), unit:String(e.u||''), price:n0(e.p), amt:n0(a), kind:(e.preset==='waste'?'waste':'extra')}); });
+  const f=x=>Number(x||0).toLocaleString('ko-KR');
+  const text=lines.map(l=>{ const nm=l.name+(l.spec?'('+l.spec+')':'');
+    return (l.kind==='waste') ? (nm+' '+f(l.amt)+'원') : (nm+' '+f(l.qty)+l.unit+' X '+f(l.price)+'원'); }).join(' / ');
+  return { lines, text, total:n0(d&&d.total), area:r2(area) };
+}
+window.nfBuildExecLines=nfBuildExecLines;
 window.sendToReviewBoard = async function(forceRevise, reviewMode){
   try{
     if(typeof ExcelJS==='undefined'){ alert('엑셀 라이브러리(ExcelJS) 로딩 필요 — 새로고침 후 다시 시도'); return; }
@@ -8954,6 +9251,8 @@ window.sendToReviewBoard = async function(forceRevise, reviewMode){
     const scope=((d&&d.works)||[]).filter(w=>w&&w.qty>0&&w.sum>0).map(w=>(w.lbl||RATE_LBL[w.key]||w.spec||w.name)).filter((v,i,a)=>v&&a.indexOf(v)===i).join('·');
     /* ★ 최종금액(총공사비, VAT 별도) — 구글시트 로그용 */
     const finalAmt=(d&&d.total)?(won(d.total)+'원'):'';
+    /* v9.10: 실행단가 — 방금 엑셀을 만든 계산 결과(__lastD)에서 읽음 → 카드에 저장, 최종본 메일 때 시트로 */
+    let exec=null; try{ exec=nfBuildExecLines(window.__lastD||d); exec.scope=scope; exec.proj=project; exec.rptId=(typeof loadedReportId!=='undefined'?loadedReportId:null)||''; exec.fileName=fname; exec.at=new Date().toISOString(); }catch(_){ exec=null; }
     if(!window.NF_DASH||!window.NF_DASH.addReview){ alert('검토 대시보드 모듈을 찾을 수 없습니다.'); return; }
     const autoNotes=gatherSpecialNotes().map(x=>'- '+x);
     let addTxt=''; try{ addTxt=((document.getElementById('reviewAddNotes')||{}).value||'').trim(); }catch(_){}
@@ -8977,13 +9276,13 @@ window.sendToReviewBoard = async function(forceRevise, reviewMode){
           window.__nfFnSuffix=(choice.done?'':'수정중'); let fname2; try{ fname2=buildEstimateFileName()+'.xlsx'; } finally { window.__nfFnSuffix=''; }
           const dataUrl2=await buildEstimateDataURL();
           const addBlk=addLines.join('\n'); let txt2=choice.text||''; if(addBlk && txt2.indexOf(addBlk)<0) txt2+=(txt2?'\n':'')+'[검토방 추가 특이사항]\n'+addBlk;   /* v8.7: 추가 특이사항은 항상 같이 올림 */
-          await window.NF_DASH.addRevision({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), id:choice.id, author:choice.author, text:txt2, title:choice.title, reopen:choice.reopen, stage:choice.stage, addNotes:addBlk, rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname2, fileDataUrl:dataUrl2, finalAmt, rates });
+          await window.NF_DASH.addRevision({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), id:choice.id, author:choice.author, text:txt2, title:choice.title, reopen:choice.reopen, stage:choice.stage, addNotes:addBlk, rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname2, fileDataUrl:dataUrl2, finalAmt, rates, exec:(exec?Object.assign({},exec,{fileName:fname2, at:new Date().toISOString()}):null) });
           if(window.showView) showView('dash');
           return;
         }
       }
     }catch(e){ console.warn('[재발행 확인]',e); }
-    await window.NF_DASH.addReview({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), site:site||'(발주처 미입력)', req, addr, proj:project, scope, finalAmt, due, gong:'POUR', rates, notes, stage:((document.getElementById('fnStage')||{}).value||''), rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname, fileDataUrl:dataUrl });
+    await window.NF_DASH.addReview({ workNo:(typeof nfEnsureWorkNo==='function'?nfEnsureWorkNo():''), site:site||'(발주처 미입력)', req, addr, proj:project, scope, finalAmt, due, gong:'POUR', rates, notes, stage:((document.getElementById('fnStage')||{}).value||''), rptId:(typeof loadedReportId!=='undefined'?loadedReportId:null), fileName:fname, fileDataUrl:dataUrl, exec });
     if(window.showView) showView('dash');
   }catch(e){ alert('검토방 등록 오류: '+(e&&e.message?e.message:e)); }
 };
@@ -9637,5 +9936,348 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#2563EB;box-sh
 [style*="border:1px solid #D8DEE6"],[style*="border:1px solid #d5dbe5"],[style*="border:1px solid #E4E7EC"],[style*="border:1px solid #E3E8EF"]{border-color:#E2E8F0!important;}
 [style*="background:#F1F6F9"],[style*="background:#F4F6F9"]{background:#F8FAFC!important;}
 </style>
+<script>
+/* =====================================================================
+   v9.11 초안 · 물량산출 (내역서 앞 단계)
+   ① 자료(CAD 색상 면적산출표 / PDF / 클릭산출 CSV / 사진 미리보기)
+   ② 선택(공종·항목·동·라인)  ③ 동별 A·L 표(직접 수정)
+   ④ [내역서로 보내기] → 기존 '캐드/PDF로 자동입력'과 같은 통로(estState → estFill)로 동별 입력을 채움
+   · Firebase·팀 데이터에는 아무것도 쓰지 않음 (이 PC localStorage 'nf_takeoff_v1'에만 임시 저장)
+   ===================================================================== */
+var TK_KEYS=['roof','slab','drain','tower','shelter'];
+var TK_LABEL={roof:'지붕재',slab:'슬라브',drain:'배수로',tower:'옥탑',shelter:'대피소'};
+var TK=(function(){ var d={files:[],groups:[],seq:1,img:null,sel:{roofWork:'shingle',floorWork:'dual',towerTo:'dual',items:{roof:true,floor:true,tower:true,shelter:false}}};
+  /* v9.11 초안 7차: 화면은 항상 빈 칸으로 시작. 지난 작업은 「지난 작업 불러오기」로만 */
+  try{ var s=JSON.parse(localStorage.getItem('nf_takeoff_v1')||'null'); if(s&&s.groups&&(s.groups.length||(s.files||[]).length)) window.TK_LAST=s; }catch(e){}
+  try{ var s=null; if(s&&s.groups){ d.files=s.files||[]; d.groups=s.groups; d.seq=s.seq||1; if(s.sel){ d.sel=Object.assign(d.sel,s.sel); d.sel.items=Object.assign({roof:true,floor:true,tower:true,shelter:false},s.sel.items||{}); } } }catch(e){}
+  return d; })();
+function tkSave(){ if(!TK.groups.length&&!TK.files.length) return; /* 빈 화면이 지난 작업을 덮지 않게 */ try{ localStorage.setItem('nf_takeoff_v1', JSON.stringify({files:TK.files,groups:TK.groups,seq:TK.seq,sel:TK.sel})); window.TK_LAST=null; }catch(e){} }
+function tkLoadLast(){ var s=window.TK_LAST; if(!s) return; TK.files=s.files||[]; TK.groups=s.groups||[]; TK.seq=s.seq||1; if(s.sel){ TK.sel=Object.assign(TK.sel,s.sel); TK.sel.items=Object.assign({roof:true,floor:true,tower:true,shelter:false},s.sel.items||{}); } window.TK_LAST=null; tkRender(); }
+window.tkLoadLast=tkLoadLast;
+function tkR2(x){ return Math.round((+x||0)*100)/100; }
+function tkEsc(s){ return (typeof esc0==='function')?esc0(s):String(s==null?'':s); }
+function tkBlankV(){ var v={}; TK_KEYS.forEach(function(k){ v[k]={A:0,L:0}; }); return v; }
+/* v9.11 초안 6차: 자료 동은 기본 포함 → 아래 「공사 동」 형 카드에서 빼거나 범위(부분·옥탑만)를 고름 */
+function tkNewGroup(name,src,on){ return {id:'g'+(TK.seq++), name:name||'', lines:'', on:on!==false, scope:'all', src:src||'', v:tkBlankV()}; }
+function tkGroupByName(name,src){ var n=String(name||'').replace(/\s/g,''); var g=TK.groups.find(function(x){ return String(x.name).replace(/\s/g,'')===n && n; }); if(!g){ g=tkNewGroup(name,src); TK.groups.push(g); } return g; }
+
+/* ---------- ① 자료 읽기 ---------- */
+function tkPick(){ var el=document.getElementById('tkFile'); if(el){ el.value=''; el.click(); } }
+(function tkInitDrop(){ function bind(){ var z=document.getElementById('tkDrop'); if(!z||z.__tk) return; z.__tk=1;
+  z.addEventListener('dragover',function(e){ e.preventDefault(); z.classList.add('over'); });
+  z.addEventListener('dragleave',function(){ z.classList.remove('over'); });
+  z.addEventListener('drop',function(e){ e.preventDefault(); z.classList.remove('over'); if(e.dataTransfer&&e.dataTransfer.files) tkReadFiles(e.dataTransfer.files); }); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind); else bind(); })();
+async function tkReadFiles(list){
+  var files=Array.prototype.slice.call(list||[]); if(!files.length) return;
+  for(var i=0;i<files.length;i++){ var f=files[i], msg='';
+    try{
+      if(/\.csv$/i.test(f.name)) msg=tkFromClickCsv(await f.text(), f.name);
+      else if(/\.(dxf|dwg)$/i.test(f.name)) msg=await tkFromCad(f);
+      else if(/\.pdf$/i.test(f.name)) msg=await tkFromPdf(f);
+      else if(/\.(jpe?g|png)$/i.test(f.name)){ var ph=await tkAddPhoto(f); msg='사진 — 원근 자동 보정 창을 열었어요. 영역을 찍고 「✅ 물량산출로 보내기」'; TK.files.push({name:f.name, msg:msg, at:new Date().toISOString(), photo:ph.id}); tkOpenPhoto(ph.id); continue; }
+      else msg='지원하지 않는 형식';
+    }catch(e){ msg='읽기 실패: '+(e.message||e); }
+    TK.files.push({name:f.name, msg:msg, at:new Date().toISOString()});
+  }
+  tkMergeSame(); tkSave(); tkRender();
+}
+/* 클릭산출 CSV: 동,이름,분류,산출대상,A(㎡),L(m),평,메모 */
+function tkFromClickCsv(text,fname){
+  var lines=String(text).replace(/^﻿/,'').split(/\r?\n/).filter(function(s){return s.trim();}); if(lines.length<2) return '빈 CSV';
+  var head=lines[0].split(',').map(function(s){return s.trim();});
+  var ix=function(re){ return head.findIndex(function(h){ return re.test(h); }); };
+  var iD=ix(/^동$/), iC=ix(/분류/), iO=ix(/산출대상/), iA=ix(/^A/), iL=ix(/^L/);
+  if(iC<0||iA<0) return '클릭산출 CSV 형식이 아니에요 (분류·A 칸 필요)';
+  var n=0, roofKinds={};
+  lines.slice(1).forEach(function(ln){ var c=ln.split(','); var cat=String(c[iC]||''); var k=null;
+    if(/^지붕재/.test(cat)){ k='roof'; if(/금속기와/.test(cat)) roofKinds.metal=1; else roofKinds.shingle=1; }
+    else if(/^슬라브/.test(cat)) k='slab'; else if(/^배수로/.test(cat)) k='drain'; else if(/^옥탑/.test(cat)) k='tower'; else if(/^대피소/.test(cat)) k='shelter';
+    if(!k) return;   /* 외곽(검산)·띠·공제·파라펫은 내역서로 안 넘김 */
+    var g=tkGroupByName((iD>=0&&c[iD])?c[iD]:'(동 미지정)', fname);
+    if(iO>=0 && String(c[iO]).trim()==='제외') g.on=false;
+    g.v[k].A=tkR2(g.v[k].A+(+c[iA]||0)); g.v[k].L=tkR2(g.v[k].L+(iL>=0?(+c[iL]||0):0)); n++; });
+  if(roofKinds.metal && !roofKinds.shingle) TK.sel.roofWork='metal';
+  return '클릭산출 CSV — 영역 '+n+'개';
+}
+
+/* ---------- 사진: 클릭산출(원근 자동 보정 + 영역 그리기)을 창으로 띄움 · 결과는 바로 ③ 표로 ---------- */
+var TK_PHOTOS={};   /* id → {id,name,url,frame} (이 화면을 닫으면 사라짐 — 작업은 클릭산출 「작업 저장」으로 보관) */
+function tkAddPhoto(f){ return new Promise(function(res){ var rd=new FileReader(); rd.onload=function(){ var id='ph'+(TK.seq++); TK_PHOTOS[id]={id:id,name:f.name,url:rd.result,frame:null}; res(TK_PHOTOS[id]); }; rd.readAsDataURL(f); }); }
+function tkModal(){ var m=document.getElementById('tkModal'); if(m) return m;
+  m=document.createElement('div'); m.id='tkModal'; m.className='tk-modal';
+  m.innerHTML='<div class="box"><div class="bar"><b id="tkModalT">사진 산출</b><span>① 원근 자동 보정 → ② 치수 확인 1~2개 → 치수로 축척 맞추기 → ③ 영역 그리기 → ✅ 물량산출로 보내기</span><span class="sp"></span><button class="tk-btn" onclick="tkCloseModal()">닫기 (작업은 유지)</button></div><div id="tkFrames" style="flex:1;display:flex"></div></div>';
+  document.body.appendChild(m); return m; }
+function tkOpenPhoto(id){ var ph=TK_PHOTOS[id]; if(!ph){ alert('이 사진은 화면을 새로 열어서 사라졌어요. 다시 올려 주세요.'); return; }
+  var m=tkModal(); document.getElementById('tkModalT').textContent='사진 산출 — '+ph.name;
+  var host=document.getElementById('tkFrames'); Array.prototype.forEach.call(host.children,function(c){ c.style.display='none'; });
+  if(!ph.frame){ var fr=document.createElement('iframe'); fr.src='click/index.html?embed=1'; fr.setAttribute('data-ph',id); fr.title='사진 산출'; host.appendChild(fr); ph.frame=fr; }
+  ph.frame.style.display=''; m.classList.add('show'); }
+function tkCloseModal(){ var m=document.getElementById('tkModal'); if(m) m.classList.remove('show'); }
+window.addEventListener('message', function(e){
+  if(e.origin!==location.origin || !e.data) return;
+  var id=null; for(var k in TK_PHOTOS){ var fr=TK_PHOTOS[k].frame; if(fr && fr.contentWindow===e.source) id=k; } if(!id) return; var ph=TK_PHOTOS[id];
+  if(e.data.type==='tk-ready'){ ph.frame.contentWindow.postMessage({type:'tk-load', dataURL:ph.url, name:ph.name}, location.origin); }
+  else if(e.data.type==='tk-rows'){ var n=tkFromClickRows(e.data.rows||[], ph.name); var f=TK.files.find(function(x){ return x.photo===id; }); if(f) f.msg='사진 산출 — 영역 '+n+'개 받음'; tkMergeSame(); tkSave(); tkRender(); tkCloseModal(); try{ toast('사진 산출 결과 '+n+'개 영역을 ③ 표에 넣었어요'); }catch(_){} }
+});
+/* 클릭산출 결과(분류 키) → 동별 칸. 같은 사진을 다시 보내면 그 사진에서 온 값만 바꿈 */
+function tkFromClickRows(rows,src){
+  TK.groups.forEach(function(g){ if(g.src===src) g.v=tkBlankV(); });
+  var map={roof_shingle:'roof',roof_metal:'roof',slab:'slab',drain:'drain',tower:'tower',shelter:'shelter'}, n=0, kinds={};
+  rows.forEach(function(r){ var k=map[r.cat]; if(!k) return; if(r.cat==='roof_metal') kinds.metal=1; if(r.cat==='roof_shingle') kinds.shingle=1;
+    var g=tkGroupByName(r.group||'(동 미지정)', src); g.src=src; if(r.excluded) g.on=false;
+    g.v[k].A=tkR2(g.v[k].A+(+r.A||0)); g.v[k].L=tkR2(g.v[k].L+(+r.L||0)); n++; });
+  if(kinds.metal && !kinds.shingle) TK.sel.roofWork='metal'; else if(kinds.shingle && !kinds.metal) TK.sel.roofWork='shingle';
+  return n;
+}
+window.tkOpenPhoto=tkOpenPhoto; window.tkCloseModal=tkCloseModal;
+/* CAD·PDF 색상 면적산출표: 빨강=지붕재 · 녹색=옥탑 · 파랑=슬라브/배수로 (기존 캐드 자동입력과 같은 해석) */
+function tkFromColorGroups(groups,fname){
+  var n=0; (groups||[]).forEach(function(g0,i){ var g=tkGroupByName(g0.name||((i+1<10?'0':'')+(i+1)+'동'), fname);
+    if(g0.cells.red){ g.v.roof={A:tkR2(g0.cells.red.area),L:tkR2(g0.cells.red.perim)}; n++; }
+    if(g0.cells.green){ g.v.tower={A:tkR2(g0.cells.green.area),L:tkR2(g0.cells.green.perim)}; n++; }
+    if(g0.cells.blue){ g.v.slab={A:tkR2(g0.cells.blue.area),L:tkR2(g0.cells.blue.perim)}; n++; } });
+  return '색상 면적산출표 — 동 '+(groups||[]).length+'개, 칸 '+n+'개 (파랑은 슬라브 칸으로 읽음)';
+}
+async function tkFromCad(f){
+  var buf=await f.arrayBuffer(), dxfText;
+  if(/\.dxf$/i.test(f.name)) dxfText=new TextDecoder('utf-8').decode(new Uint8Array(buf));
+  else { var LibreDwg=await loadDwgLib(); var lib=await LibreDwg.create(); var out=lib.dwg_write_dxf(new Uint8Array(buf)); if(!out) throw new Error('DWG 변환 실패'); dxfText=(typeof out==='string')?out:new TextDecoder('utf-8').decode(out); }
+  var pr=cxParseDxf(dxfText); var groups=cxDongGroups(pr.texts||[]);
+  if(!groups.some(function(g){return g.cells.red||g.cells.green||g.cells.blue;})) return '도면은 열었지만 색상 면적산출표를 못 찾았어요 (빨강·녹색·파랑 표 필요)';
+  return tkFromColorGroups(groups,f.name);
+}
+async function tkFromPdf(f){
+  var pdfjs=await loadPdfLib(); var buf=await f.arrayBuffer(); var doc=await pdfjs.getDocument({data:new Uint8Array(buf)}).promise; var items=[];
+  for(var p=1;p<=doc.numPages;p++){ var page=await doc.getPage(p); var tc=await page.getTextContent(); var off=(p-1)*100000;
+    tc.items.forEach(function(it){ if(!it.str||!it.str.trim())return; var tr=it.transform||[1,0,0,1,0,0]; items.push({x:tr[4],y:tr[5]+off,h:Math.abs(tr[3])||6,text:it.str.trim(),page:p}); }); }
+  var tables=cxPdfDetectTables(items), dongs=cxPdfDetectDongs(items);
+  if(!tables.length) return '글자가 없는 PDF(스캔)예요 — 클릭산출로 산출해 주세요';
+  var byPage={}; tables.forEach(function(t){ (byPage[t.page]=byPage[t.page]||[]).push(t); }); var fams=['red','green','blue'];
+  Object.keys(byPage).forEach(function(pg){ byPage[pg].slice().sort(function(a,b){return b.area-a.area;}).forEach(function(t,i){ t.fam=fams[i]||''; }); });
+  return tkFromColorGroups(estGroupsFromTables(tables,dongs),f.name);
+}
+/* 같은 형 묶기: 값이 모두 같은 동(0.5% 안)은 한 칸으로 — 이름 '101동, 104동' (내역서가 동 수만큼 곱함) */
+function tkMergeSame(){
+  var same=function(a,b){ return TK_KEYS.every(function(k){ var x=a.v[k],y=b.v[k]; var ok=function(p,q){ return Math.abs(p-q)<=Math.max(0.01,Math.abs(p)*0.005); }; return ok(x.A,y.A)&&ok(x.L,y.L); }); };
+  var out=[]; TK.groups.forEach(function(g){ var hasV=TK_KEYS.some(function(k){return g.v[k].A>0;}); var m=hasV&&!g.lines&&out.find(function(o){ return o.on===g.on && !o.lines && same(o,g); });
+    if(m){ m.name=m.name+', '+g.name; m.merged=(m.merged||1)+1; } else out.push(g); });
+  TK.groups=out;
+}
+function tkAddRow(){ var g=tkNewGroup('', '직접 입력', true); g.manual=true; TK.groups.push(g); tkSave(); tkRender(); }
+function tkClear(){ if(!confirm('물량산출 화면의 자료·동을 모두 지울까요? (내역서에는 영향 없음)')) return; TK.files=[]; TK.groups=[]; TK.img=null; TK.sel.dongs=''; TK.sel.dongsAuto=true; TK.sel.scope='all'; try{ localStorage.removeItem('nf_takeoff_v1'); }catch(e){} window.TK_LAST=null; tkRender(); }
+function tkDel(i){ TK.groups.splice(i,1); tkSave(); tkRender(); }
+function tkSet(i,k,f,v){ var g=TK.groups[i]; if(!g) return; if(k==='name'||k==='lines'){ g[k]=String(v); } else if(k==='on'){ g.on=!!v; } else { g.v[k][f]=tkR2(evalExpr(v)); } tkSave(); tkRenderTable(); tkRenderSend(); }
+function tkAll(on){ TK.groups.forEach(function(g){ g.on=on; }); tkSave(); tkRender(); }
+/* v9.11 초안 7차: 「공사 동」 칸 — 자료를 올리면 자료의 동이 자동으로 채워짐. 빼고 싶은 동만 지우면 됨 */
+/* 쉼표마다 나눠 읽음 — 'B타입'처럼 번호 아닌 이름이 섞여도 나머지 동 번호는 그대로 */
+function tkDongNums(txt){ var out=[]; String(txt||'').split(/[,，\/]+/).forEach(function(p){ p=p.trim(); if(!p) return; tkDongNums1(p).forEach(function(x){ out.push(x); }); }); return out; }
+function tkNameKey(x){ return String(x||'').replace(/\s/g,'').toUpperCase(); }
+function tkDongNums1(txt){ var out=[]; dongTokens(txt).forEach(function(t){ var m=String(t).match(/^\s*([A-Za-z]?\d+[A-Za-z]?|[A-Za-z])\s*동?\s*$/); out.push(m?m[1].toUpperCase():String(t).trim()); }); return out; }
+function tkGroupNums(g){ var nm=String(g.name||''); var t=dongTokens(nm); if(t.length>1||/\d+\s*동|^\s*[A-Za-z]?\d+[A-Za-z]?\s*$/.test(nm)) return tkDongNums(nm); return []; }
+function tkAutoDongs(){ var all=[]; TK.groups.forEach(function(g){ if(g.manual) return; var nm=String(g.name||'').trim(); if(!nm) return; var t=dongTokens(nm); (t.length>1?t:[nm]).forEach(function(x){ x=String(x).trim(); all.push(/^\d+$/.test(x)?x+'동':x); }); });
+  var key=function(x){ var m=String(x).match(/\d+/); return m?+m[0]:1e9; }; return all.filter(function(x,i){ return all.indexOf(x)===i; }).sort(function(a,b){ return key(a)-key(b)||String(a).localeCompare(String(b)); }).join(', '); }
+function tkDongMatch(){
+  var txt=String(TK.sel.dongs||''), typed=tkDongNums(txt), n=typed.length, hit=[], miss=[], alias=false;
+  var data=TK.groups.filter(function(g){ return !g.manual; }), numbered=data.filter(function(g){ return tkGroupNums(g).length; });
+  /* v9.11 초안 9차: 「10개동」처럼 개수만 적어도 됨 — 형이 하나(또는 직접 입력 한 칸)면 1~N동으로 */
+  var cm=txt.match(/^\s*(?:전체\s*)?(\d+)\s*(?:개\s*동?)?\s*$/);   /* 「10개동」·「전체 10개동」·숫자만 「5」 */
+  if(cm){ var N=+cm[1], tot=0; data.forEach(function(g){ tot+=dongCount({name:g.name}); });
+    return {typed:[], n:N, hit:[], miss:[], cnt:N, alias:data.length<=1, multi:data.length>1, tot:tot}; }
+  if(data.length===1 && !tkGroupNums(data[0]).filter(function(x){ return typed.indexOf(x)>=0; }).length) alias=true;   /* 자료가 한 형뿐 → 적은 동 전부에 같은 값 */
+  else typed.forEach(function(x){ var ok=numbered.some(function(g){ return tkGroupNums(g).indexOf(x)>=0; }) || data.some(function(g){ return !tkGroupNums(g).length && tkNameKey(g.name)===tkNameKey(x); }); (ok?hit:miss).push(/^\d+$/.test(x)?x+'동':x); });
+  return {typed:typed, n:n, hit:hit, miss:alias?[]:miss, alias:alias};
+}
+function tkApplyDongs(){
+  if(TK.sel.dongsAuto!==false) TK.sel.dongs=tkAutoDongs();
+  var dm=tkDongMatch(), has=String(TK.sel.dongs||'').trim();
+  if(dm.cnt){ var nm=dm.cnt>1?('1~'+dm.cnt+'동'):'1동', data=TK.groups.filter(function(g){ return !g.manual; }), man=TK.groups.filter(function(g){ return g.manual; });
+    TK.groups.forEach(function(g){ g.as=''; });
+    if(dm.alias){ if(data.length){ data[0].on=true; data[0].as=nm; } else if(man.length===1){ man[0].as=nm; } }
+    else data.forEach(function(g){ g.on=true; });   /* 형이 여러 개 — 자료 동 그대로 (아래에 동 수 차이 안내) */
+    return; }
+  TK.groups.forEach(function(g){ g.as=''; if(g.manual) return; if(!has){ g.on=false; return; }
+    if(dm.alias){ g.on=true; g.as=has; return; }
+    var gn=tkGroupNums(g); g.on=gn.length?gn.some(function(x){ return dm.typed.indexOf(x)>=0; }):dm.typed.some(function(x){ return tkNameKey(x)===tkNameKey(g.name); }); });
+}
+function tkSetDongs(v){ TK.sel.dongs=String(v||''); TK.sel.dongsAuto=!TK.sel.dongs.trim(); tkSave(); tkRender(); }
+function tkScope(sc,on){ TK.sel.scope=on?sc:'all'; if(on&&sc==='tower') tkPreset('tower'); else if(sc==='tower'&&!on) tkPreset('all'); else { tkSave(); tkRender(); } }
+window.tkSetDongs=tkSetDongs; window.tkScope=tkScope;
+/* v9.11 초안 8차: 도면에 동 번호가 없는 형 → 「몇 개 동」을 적으면 1~N동으로 이름을 붙임 (내역서가 동 수만큼 곱함, 이름은 내역서에서 고칠 수 있음) */
+function tkNoNum(g){ return !g.manual && (g.label!=null || !tkGroupNums(g).length); }
+function tkRenumber(){
+  var maxN=0; TK.groups.forEach(function(g){ if(g.manual||g.label!=null) return; tkGroupNums(g).forEach(function(x){ var n=parseInt(x,10); if(n>maxN) maxN=n; }); });
+  var st=maxN+1;
+  TK.groups.forEach(function(g){ if(g.label==null) return; var c=Math.max(1,Math.round(+g.cnt||1)); g.name=c>1?(st+'~'+(st+c-1)+'동'):(st+'동'); st+=c; });
+}
+function tkSetCnt(i,v){ var g=TK.groups[i]; if(!g) return; var n=Math.round(+String(v).replace(/[^\d.]/g,'')); if(!(n>=1)) n=1; if(g.label==null) g.label=String(g.name||'').trim()||'동 이름 없음'; g.cnt=n; tkRenumber(); TK.sel.dongsAuto=true; tkSave(); tkRender(); }
+window.tkSetCnt=tkSetCnt;
+/* v9.11 초안 6차: 같은 평수(값이 0.5% 안으로 같은 동)는 자동으로 한 형으로 묶음. 「나누기」하면 그 형은 다시 안 묶음 */
+function tkAutoMerge(){ if(TK.sel.noMerge) return; var before=TK.groups.length; tkMergeSame(); return TK.groups.length!==before; }
+function tkSplit(i){ var g=TK.groups[i]; if(!g) return; var names=dongTokens(g.name); if(names.length<2){ return; }
+  var parts=names.map(function(nm,k){ var n=JSON.parse(JSON.stringify(g)); n.id='g'+(TK.seq++); n.name=/^\d+$/.test(nm)?nm+'동':nm; n.merged=0; n.split=1; return n; });
+  TK.groups.splice.apply(TK.groups,[i,1].concat(parts)); TK.sel.noMerge=true; tkSave(); tkRender(); }
+function tkRemerge(){ TK.sel.noMerge=false; TK.groups.forEach(function(g){ g.split=0; }); tkMergeSame(); tkSave(); tkRender(); }
+function tkGScope(i,sc){ var g=TK.groups[i]; if(!g) return; g.scope=sc; if(sc!=='part') g.lines=g.lines||''; tkSave(); tkRender(); }
+function tkGOn(i,on){ var g=TK.groups[i]; if(!g) return; g.on=!!on; tkSave(); tkRender(); }
+function tkGLines(i,v){ var g=TK.groups[i]; if(!g) return; g.lines=String(v||''); tkSave(); tkRenderTable(); tkRenderSend(); tkRenderHead(); }
+window.tkSplit=tkSplit; window.tkRemerge=tkRemerge; window.tkGScope=tkGScope; window.tkGOn=tkGOn; window.tkGLines=tkGLines;
+var TK_TYPE_LETTERS='ABCDEFGHJKLMNPQRSTUVWXYZ';
+function tkTypeSummary(g){ var v=g.v, out=[];
+  if(v.roof.A>0) out.push((TK_WORK_LBL[TK.sel.roofWork]||'지붕')+' '+won2(v.roof.A));
+  if(v.slab.A>0) out.push('슬라브 '+won2(v.slab.A)); if(v.drain.A>0) out.push('배수로 '+won2(v.drain.A));
+  if(v.tower.A>0) out.push('옥탑 '+won2(v.tower.A)); if(v.shelter.A>0) out.push('대피소 '+won2(v.shelter.A));
+  return out.join(' · ')||'값 없음'; }
+/* ---------- ② 선택 ---------- */
+var TK_PRESETS={all:{roof:1,floor:1,tower:1,shelter:0}, gable:{roof:1,floor:0,tower:0,shelter:0}, drain:{roof:0,floor:1,tower:0,shelter:0}, tower:{roof:0,floor:0,tower:1,shelter:0}};
+function tkPreset(p){ var s=TK_PRESETS[p]; if(!s) return; if(p!=='tower'&&TK.sel.scope==='tower') TK.sel.scope='all'; if(p==='tower') TK.sel.scope='tower'; Object.keys(s).forEach(function(k){ TK.sel.items[k]=!!s[k]; }); if(p==='drain') TK.sel.floorWork='drain'; tkSave(); tkRender(); }
+function tkSetSel(k,v){ if(k in TK.sel.items) TK.sel.items[k]=!!v; else TK.sel[k]=v; tkSave(); tkRender(); }
+function tkRoofPick(w,on){ if(on){ TK.sel.roofWork=w; TK.sel.items.roof=true; } else if(TK.sel.roofWork===w){ TK.sel.items.roof=false; } tkSave(); tkRender(); }
+window.tkRoofPick=tkRoofPick;
+function tkTowerWork(){ var s=TK.sel; if(s.towerTo!=='auto') return s.towerTo; if(s.items.roof) return s.roofWork; return s.floorWork==='pvc'?'pvc':'dual'; }
+/* ---------- ③ 표 ---------- */
+function tkColOn(k){ var it=TK.sel.items; if(k==='roof') return it.roof; if(k==='tower') return it.tower; if(k==='shelter') return it.shelter; if(k==='drain') return it.floor && TK.sel.floorWork==='drain'; if(k==='slab') return it.floor && TK.sel.floorWork!=='drain'; return true; }
+/* ---------- ④ 보내기 ---------- */
+var TK_WORK_LBL={shingle:'싱글',metal:'금속기와',dual:'슬라브',drain:'배수로',pvc:'PVC'};
+function tkBuildGroups(){
+  var it=TK.sel.items, fw=TK.sel.floorWork;
+  return TK.groups.filter(function(g){return g.on;}).map(function(g){ var cells={}, v=g.v, sc=g.manual?'all':(TK.sel.scope||'all');
+    if(sc==='tower'){ if(v.tower.A>0) cells.green={area:v.tower.A, perim:v.tower.L}; }
+    else {
+    if(it.roof && v.roof.A>0) cells.red={area:v.roof.A, perim:v.roof.L};
+    var fa=0, fl=0; if(it.floor){ if(fw==='drain'){ fa+=v.drain.A; fl+=v.drain.L; } else { fa+=v.slab.A; fl+=v.slab.L; } }
+    if(it.shelter){ fa+=v.shelter.A; fl+=v.shelter.L; }
+    if(fa>0) cells.blue={area:tkR2(fa), perim:tkR2(fl)};
+    if(it.tower && v.tower.A>0) cells.green={area:v.tower.A, perim:v.tower.L};
+    }
+    /* 부분·옥탑만: 동마다 뒤에 붙여야 내역서가 동 수를 셈 ('5동 1+2호라인, 6동 1+2호라인'). 라인의 ·,/ 는 + 로 */
+    var base=String(g.as||g.name||'').trim(), sfx=sc==='tower'?'옥탑':(sc==='part'&&g.lines?String(g.lines).trim().replace(/[,，\/·]+/g,'+').replace(/\s*\+\s*/g,'+'):'');
+    var tks=dongTokens(base), nm=!sfx?base:(tks.length>1?tks.map(function(t){ return (/^\d+$/.test(t)?t+'동':t)+' '+sfx; }).join(', '):base+' '+sfx);
+    var nums=[]; base.replace(/(\d+)\s*[~\-]\s*(\d+)\s*동/g,function(_,a,b){ for(var k=+a;k<=+b&&k-a<300;k++) nums.push(String(k)); return ''; }).replace(/(\d+)\s*동/g,function(_,a){ nums.push(a); return ''; });
+    return {name:nm, nums:nums, cells:cells}; }).filter(function(g){ return Object.keys(g.cells).length; });
+}
+function tkCalc(work,A,L,roof){ var f=AREA_FORMULA[work]||{perim:0,mult:1}; var pm=(roof&&f.roofPerim!=null)?f.roofPerim:f.perim; var ml=(work==='drain')?1:(roof?(f.roofMult!=null?f.roofMult:(f.mult||1)):(f.mult||1)); return (A+L*num(pm))*num(ml||1); }
+function tkSend(){
+  if(!TK.groups.some(function(g){ return g.on; })){ alert('이번 견적에 넣은 동이 없어요.\n「공사 동」 칸을 확인해 주세요 (비우면 자료의 동이 다시 채워져요).'); return; }
+  if((TK.sel.scope==='part') && TK.groups.some(function(g){ return g.on && !g.manual && !String(g.lines||'').trim(); }) && !confirm('부분 공사인데 「라인」 칸이 빈 동이 있어요.\n그대로 보내면 그 동은 동 전체로 들어가요. 계속할까요?')) return;
+  var G=tkBuildGroups(); if(!G.length){ alert('보낼 값이 없어요.'); return; }
+  var had=buildings.some(function(b){ return categories.some(function(c){ return areaEff(b,c.id)>0; }); });
+  if(had && !confirm('지금 내역서 동별 입력에 값이 있어요.\n물량산출 값으로 같은 공종 칸을 덮어쓰고, 이번에 안 보내는 공종 칸은 비워요. 계속할까요?')) return;
+  var s=TK.sel, present={red:false,green:false,blue:false}; G.forEach(function(g){ ['red','green','blue'].forEach(function(f){ if(g.cells[f]) present[f]=true; }); });
+  estMap.red=present.red?{work:s.roofWork,roof:false}:null;
+  estMap.blue=present.blue?{work:s.floorWork,roof:false}:null;
+  estMap.green=present.green?{work:tkTowerWork(),roof:true}:null;
+  estState={name:'물량산출 '+(TK.files.map(function(f){return f.name;}).join(', ')||'직접 입력'), groups:G};
+  try{ estFill(); }catch(e){ console.error('tkSend',e); alert('보내기 실패: '+(e.message||e)); return; }
+  TK.sent=true; showView('estimate'); try{ var el=document.getElementById('estCadBox'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){}
+  try{ toast('물량산출 → 내역서 동별 입력 '+G.length+'칸 보냈어요'); }catch(e){}
+}
+
+/* ---------- 화면 디자인 (v9.11 초안 2차) ---------- */
+var TK_FAM={roof:['#DC2626','#FEF2F2'], slab:['#0284C7','#F0F9FF'], drain:['#2563EB','#EFF6FF'], pvc:['#0284C7','#F0F9FF'], tower:['#16A34A','#F0FDF4'], shelter:['#CA8A04','#FEFCE8'], base:['#2563EB','#EFF6FF']};
+function tkOpt(on,label,js,fam,extra){ var c=TK_FAM[fam||'base']; return '<label class="tk-opt'+(on?' on':'')+(extra||'')+'" style="--c:'+c[0]+';--bg:'+c[1]+'"><input type="checkbox" '+(on?'checked':'')+' onchange="'+js+'"><span class="ck">'+(on?'✓':'')+'</span>'+label+'</label>'; }
+function tkChip(on,label,js){ return tkOpt(on,label,js); }
+function tkFloorPick(w,on){ if(on){ TK.sel.floorWork=w; TK.sel.items.floor=true; } else if(TK.sel.floorWork===w){ TK.sel.items.floor=false; } tkSave(); tkRender(); }
+function tkTowerPick(to,on){ if(on){ TK.sel.towerTo=to; TK.sel.items.tower=true; } else if(TK.sel.towerTo===to){ TK.sel.items.tower=false; } tkSave(); tkRender(); }
+window.tkFloorPick=tkFloorPick; window.tkTowerPick=tkTowerPick;
+function tkPresetNow(){ var it=TK.sel.items; for(var p in TK_PRESETS){ var s=TK_PRESETS[p]; if(['roof','floor','tower','shelter'].every(function(k){ return !!s[k]===!!it[k]; }) && (p!=='drain'||TK.sel.floorWork==='drain')) return p; } return ''; }
+function tkRenderSel(){
+  var host=document.getElementById('tkSel'); if(!host) return; var s=TK.sel, it=s.items, pn=tkPresetNow();
+  var presets=[['all','지붕 전체'],['gable','경사지붕만'],['drain','배수로만'],['tower','옥탑만']].map(function(o){ return '<button class="'+(pn===o[0]?'on':'')+'" onclick="tkPreset(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('');
+  var roof=[['shingle','싱글'],['metal','금속기와']].map(function(o){ return tkOpt(!!it.roof&&s.roofWork===o[0],o[1],"tkRoofPick('"+o[0]+"',this.checked)",'roof'); }).join('');
+  var floor=[['dual','슬라브','slab'],['drain','배수로','drain'],['pvc','PVC','pvc']].map(function(o){ return tkOpt(!!it.floor&&s.floorWork===o[0],o[1],"tkFloorPick('"+o[0]+"',this.checked)",o[2]); }).join('');
+  var tower=[['dual','슬라브 옥탑 칸'],['auto','지붕재와 같은 옥탑 칸']].map(function(o){ return tkOpt(!!it.tower&&s.towerTo===o[0],o[1],"tkTowerPick('"+o[0]+"',this.checked)",'tower'); }).join('');
+  var shelter=tkOpt(!!it.shelter,'평지붕 칸에 더하기',"tkSetSel('shelter',this.checked)",'shelter');
+  var nOn=0; TK.groups.forEach(function(g){ if(g.on) nOn+=dongCount({name:g.name}); });
+  /* v9.11 초안 7차: 공사 동 칸(자료로 자동 채움) + 범위 버튼 + 같은 평수 묶음 안내 */
+  var dm=tkDongMatch(), scope=s.scope||'all', dtx=String(s.dongs||'').trim();
+  var scopeBtns=[['all','전체 공사'],['part','부분 공사 (라인)'],['tower','옥탑만']].map(function(o){ return tkOpt(scope===o[0],o[1],"tkScope('"+o[0]+"',this.checked)",o[0]==='tower'?'tower':'base'); }).join('');
+  var types=TK.groups.filter(function(g){ return !g.manual && dongCount({name:g.name})>1; });
+  var st='';
+  if(TK.groups.length){
+    st='<div class="tk-dong-st">'+(dm.alias?'자료 1개 형 → 칸에 적힌 <b>'+dm.n+'개동</b>에 같은 값 (내역서에서 동 수만큼 곱해요)'
+        :(types.length?'같은 평수끼리 묶음: '+types.map(function(g){ return '<b>'+tkEsc(g.name)+'</b> ×'+dongCount({name:g.name}); }).join(' · '):'같은 평수인 동 없음 — 동마다 따로'))
+      +(dm.miss.length?' · <span style="color:#B45309">자료에 없는 동: '+dm.miss.map(tkEsc).join(', ')+'</span>':'')
+      +(s.dongsAuto===false?' · <button class="tk-link" onclick="tkSetDongs(\'\')">자료 동으로 되돌리기</button>':'')+'</div>';
+  }
+  if(dm.cnt&&!TK.groups.length) st+='<div class="tk-dong-st">'+dm.cnt+'개동 — 자료를 올리거나 「＋ 동 직접 추가」로 한 칸을 넣으면 '+(dm.cnt>1?'1~'+dm.cnt+'동':'1동')+'으로 동 수만큼 곱해요</div>';
+  if(dm.cnt&&dm.multi&&dm.cnt!==dm.tot) st+='<div class="tk-dong-hint">⚠ 칸에는 <b>'+dm.cnt+'개동</b>인데 자료는 <b>'+dm.tot+'개동</b>이에요. 형이 여러 개라 개수만으로는 어느 형인지 몰라요 — 동 번호로 적거나(칸 비우면 자료 동으로 채워짐) 노란 칸에 형마다 동 수를 적어 주세요.</div>';
+  if(scope==='part') st+='<div class="tk-dong-hint" style="background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A">부분 공사 — 아래 표 「라인」 칸에 동마다 공사 라인을 적어요 (예: 1·2호 라인). 내역서 동 이름 뒤에 붙어요.</div>';
+  var onN=0; TK.groups.forEach(function(g){ if(g.on) onN+=dongCount({name:g.as||g.name}); });
+  var noNum=[]; TK.groups.forEach(function(g,i){ if(tkNoNum(g)) noNum.push(i); });
+  var cntBox=noNum.length?'<div class="tk-dong-cnt"><b>도면에 동 번호가 없어요</b> — 몇 개 동인지 적어 주세요 (1~N동으로 이름이 붙고, 내역서에서 고칠 수 있어요)<div class="row">'
+      +noNum.map(function(i,k){ var g=TK.groups[i], lb=g.label!=null?g.label:(String(g.name||'').trim()||'동 이름 없음'); return '<label><span>'+tkEsc(noNum.length>1?(TK_TYPE_LETTERS[k]||'')+'형 · '+lb:lb)+'</span><input type="number" min="1" step="1" value="'+(g.cnt||'')+'" placeholder="?" onchange="tkSetCnt('+i+',this.value)">개동'+(g.label!=null?' <small>→ '+tkEsc(g.name)+'</small>':'')+'</label>'; }).join('')
+      +'</div></div>':'';
+  var dongs=cntBox+'<div class="tk-dong-in"><input type="text" id="tkDongs" value="'+tkEsc(s.dongs||'')+'" placeholder="자료를 올리면 자동으로 채워져요 — 빼는 동만 지우거나, 개수만 적어도 돼요 (예: 10)" onchange="tkSetDongs(this.value)"><span class="n">'+(dtx?(TK.groups.length?onN:dm.n)+'개동':'')+'</span></div>'
+    +'<div class="tk-opts" style="margin-top:6px">'+scopeBtns+'</div>'+st;
+  var row=function(lb,sub,body){ return '<div class="tk-srow"><div class="lb">'+lb+(sub?'<small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
+  var cell=function(lb,sub,body){ return '<div class="tk-scell"><div class="lb">'+lb+(sub?' <small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
+  host.innerHTML=row('빠른 선택','','<div class="tk-presets">'+presets+'</div>')
+    +'<div class="tk-sgrid">'+cell('경사지붕','지붕재',roof)+cell('평지붕','바닥',floor)+cell('옥탑','',tower)+cell('대피소','',shelter)+'</div>'
+    +'<div class="tk-srow"><div class="lb">공사 동<small>'+(dtx?(TK.groups.length?onN:dm.n)+'개동':'자료 올리면 자동')+'</small></div><div style="min-width:0">'+dongs+'</div></div>'
+    +'<div class="tk-tip">💡 같은 줄에서 하나만 고를 수 있어요. 켜진 것을 다시 누르면 꺼져요 · 일부 <b>라인만</b> 셀 때는 아래 표 「라인」 칸에 적으면 내역서 동 이름 뒤에 붙어요 (예: 208동 1·2·3라인)</div>';
+}
+function tkRenderTable(){
+  var host=document.getElementById('tkTable'); if(!host) return;
+  if(!TK.groups.length){ host.innerHTML='<div class="tk-empty">아직 동이 없어요 — 위에서 자료를 올리거나 「＋ 동 직접 추가」를 누르세요.</div>'; return; }
+  var famOf={roof:'roof',slab:'slab',drain:'drain',tower:'tower',shelter:'shelter'};
+  var lbl=function(k){ return k==='roof'?TK_WORK_LBL[TK.sel.roofWork]:(k==='slab'&&TK.sel.floorWork==='pvc'?'PVC':TK_LABEL[k]); };
+  var st=function(k){ var c=TK_FAM[famOf[k]]; return ' style="--c:'+c[0]+';--bg:'+c[1]+'"'; };
+  var head='<tr><th rowspan="2" style="width:44px">포함</th><th rowspan="2" style="text-align:left">동</th><th rowspan="2" style="text-align:left">라인</th>'
+    +TK_KEYS.map(function(k){ return '<th colspan="2" class="fam'+(tkColOn(k)?'':' offc')+'"'+st(k)+'>'+lbl(k)+'</th>'; }).join('')+'<th rowspan="2">출처</th><th rowspan="2"></th></tr>'
+    +'<tr>'+TK_KEYS.map(function(k){ var c=' class="sub'+(tkColOn(k)?'':' offc')+'"'+st(k); return '<th'+c+'>A ㎡</th><th'+c+'>L m</th>'; }).join('')+'</tr>';
+  var tot=tkBlankV();
+  var body=TK.groups.map(function(g,i){ var dc=dongCount({name:g.as||g.name});
+    if(g.on) TK_KEYS.forEach(function(k){ tot[k].A+=g.v[k].A*dc; tot[k].L+=g.v[k].L*dc; });
+    /* v9.11 초안 5차: 자료 동의 포함 여부는 위 「공사 동」 칸으로 정해짐 (여기선 표시만). 직접 추가한 칸만 체크 */
+    var inc=g.manual?'<input type="checkbox" '+(g.on?'checked':'')+' onchange="tkSet('+i+",'on',0,this.checked);tkRender()\">":'<span title="위 「공사 동」 칸에 있는 동이면 포함" style="font-weight:800;color:'+(g.on?'#16A34A':'#CBD5E1')+'">'+(g.on?'✓':'–')+'</span>';
+    return '<tr'+(g.on?'':' class="off"')+'><td>'+inc+'</td>'
+      +'<td style="text-align:left"><input class="nm" value="'+tkEsc(g.name)+'" placeholder="101동" onchange="tkSet('+i+",'name',0,this.value);tkRender()\">"+(dc>1?' <span class="tk-mul">×'+dc+'</span>':'')+'</td>'
+      +'<td style="text-align:left"><input class="ln" value="'+tkEsc(g.lines)+'" placeholder="전체" onchange="tkSet('+i+",'lines',0,this.value);tkRender()\"></td>"
+      +TK_KEYS.map(function(k){ var c=tkColOn(k)?'':' class="offc"'; return '<td'+c+'><input class="n" value="'+(g.v[k].A||'')+'" placeholder="–" onchange="tkSet('+i+",'"+k+"','A',this.value);tkRenderHead()\"></td><td"+c+'><input class="n" value="'+(g.v[k].L||'')+'" placeholder="–" onchange="tkSet('+i+",'"+k+"','L',this.value);tkRenderHead()\"></td>"; }).join('')
+      +'<td><div class="tk-src" title="'+tkEsc(g.src)+'">'+tkEsc(g.src||'')+'</div></td><td><button class="tk-del" onclick="tkDel('+i+')" title="이 동 지우기">✕</button></td></tr>'; }).join('');
+  var foot='<tr><td></td><td colspan="2" style="text-align:left">포함 합계 <span style="font-weight:600;color:#64748B;font-size:11.5px">(동 수 곱함)</span></td>'+TK_KEYS.map(function(k){ var c=tkColOn(k)?'':' class="offc"'; return '<td'+c+'>'+won2(tot[k].A)+'</td><td'+c+'>'+won2(tot[k].L)+'</td>'; }).join('')+'<td colspan="2"></td></tr>';
+  host.innerHTML='<table class="tk-t"><thead>'+head+'</thead><tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table>';
+}
+function tkSums(){
+  var G=tkBuildGroups(), s=TK.sel, tw=tkTowerWork(), fw=s.floorWork;
+  var sum={red:{A:0,L:0,c:0,n:0},blue:{A:0,L:0,c:0,n:0},green:{A:0,L:0,c:0,n:0}};
+  G.forEach(function(g){ var dc=dongCount({name:g.name}); ['red','blue','green'].forEach(function(f){ var c=g.cells[f]; if(!c) return; sum[f].A+=c.area*dc; sum[f].L+=c.perim*dc; sum[f].n+=dc; }); });
+  sum.red.c=tkCalc(s.roofWork,sum.red.A,sum.red.L,false); sum.blue.c=tkCalc(fw,sum.blue.A,sum.blue.L,false); sum.green.c=tkCalc(tw,sum.green.A,sum.green.L,true);
+  return {G:G,sum:sum,tw:tw,fw:fw};
+}
+function tkRenderSend(){
+  var host=document.getElementById('tkSendBox'); if(!host) return;
+  var S=tkSums(), s=TK.sel, sum=S.sum;
+  var tile=function(on,fam,title,to,t){ if(!on) return ''; var c=TK_FAM[fam]; return '<div class="tk-tile" style="--c:'+c[0]+'"><div class="to"><b>'+title+'</b> → 내역서 '+to+'</div><div class="big">'+won2(t.c)+'<small>㎡</small></div><div class="al">면적 '+won2(t.A)+'㎡ · 둘레 '+won2(t.L)+'m · '+t.n+'개동</div></div>'; };
+  var tiles=tile(s.items.roof&&sum.red.n,'roof',TK_WORK_LBL[s.roofWork],'「'+TK_WORK_LBL[s.roofWork]+'」 옥상',sum.red)
+    +tile((s.items.floor||s.items.shelter)&&sum.blue.n,S.fw==='drain'?'drain':'slab',(S.fw==='drain'?'배수로':TK_WORK_LBL[S.fw])+(s.items.shelter?' + 대피소':''),'「'+TK_WORK_LBL[S.fw]+'」 옥상',sum.blue)
+    +tile(s.items.tower&&sum.green.n,'tower','옥탑','「'+TK_WORK_LBL[S.tw]+'」 옥탑 칸',sum.green);
+  host.innerHTML=(S.G.length?'<div class="tk-res">'+tiles+'</div>':'<div class="tk-empty" style="padding:16px">보낼 값이 없어요 — 동 포함과 항목 선택을 확인하세요.</div>')
+    +'<div class="tk-go"><button class="gbtn" onclick="tkSend()" '+(S.G.length?'':'disabled')+'>내역서로 보내기 <span>→</span></button>'
+    +'<div class="gt"><b>동 '+S.G.length+'칸</b>을 컨설팅 내역서 동별 입력에 채워요 · 큰 숫자는 내역서 산식(둘레계수·할증)을 적용한 <b>계산면적</b><br>동 번호가 같으면 그 동에, 없으면 순서대로 들어가고, 이번에 안 보내는 공종 칸은 비워져요.</div></div>'
+    +'<div class="tk-warn"><span>🔎</span><span>보낸 뒤 <b>④ 물량검증</b>에서 정답 CAD·위성 면적 같은 <b>다른 근거</b>와 비교하세요. 여기서 쓴 같은 CAD로 검증하면 같은 숫자끼리 비교하게 돼요.</span></div>';
+}
+function tkRenderHead(){
+  var k=document.getElementById('tkKpis'), st=document.getElementById('tkSteps'); if(!k||!st) return;
+  var S=tkSums(), nOn=0; TK.groups.forEach(function(g){ if(g.on) nOn+=dongCount({name:g.as||g.name}); });
+  var tot=S.sum.red.c+S.sum.blue.c+S.sum.green.c;
+  k.innerHTML='<div class="tk-kpi"><i>자료</i><b>'+TK.files.length+'<small>개</small></b></div>'
+    +'<div class="tk-kpi"><i>포함 동</i><b>'+nOn+'<small>개동</small></b></div>'
+    +'<div class="tk-kpi"><i>보낼 계산면적</i><b>'+won2(tot)+'<small>㎡</small></b></div>';
+  var it=TK.sel.items, done=[it.roof||it.floor||it.tower||it.shelter, TK.files.length>0||TK.groups.length>0, S.G.length>0, !!TK.sent];
+  var now=done.indexOf(false); if(now<0) now=3;
+  var info=[['선택','무엇을 구할지'],['자료','사진·CAD 올리기'],['결과','동별 A·L 확인'],['내역서','보내기']], cards=['tkCard2','tkCard1','tkCard3','tkCard4'];
+  st.innerHTML=info.map(function(o,i){ return '<button class="tk-step'+(done[i]?' done':'')+(i===now?' now':'')+'" onclick="document.getElementById(\''+cards[i]+'\').scrollIntoView({behavior:\'smooth\',block:\'start\'})"><span class="n">'+(done[i]?'✓':(i+1))+'</span><span><b>'+o[0]+'</b><span>'+o[1]+'</span></span></button>'; }).join('');
+}
+function tkRenderFiles(){
+  var host=document.getElementById('tkFiles'); if(!host) return;
+  var ty=function(n){ if(/\.(dwg|dxf)$/i.test(n)) return ['CAD','#EFF6FF','#2563EB']; if(/\.pdf$/i.test(n)) return ['PDF','#FEF2F2','#DC2626']; if(/\.csv$/i.test(n)) return ['CSV','#F0FDF4','#16A34A']; return ['📷','#EFF6FF','#1D4ED8']; };
+  host.innerHTML=TK.files.map(function(f){ var t=ty(f.name), ok=/영역 \d|동 \d|칸/.test(f.msg||''); return '<div class="tk-file"><div class="fi" style="background:'+t[1]+';color:'+t[2]+'">'+t[0]+'</div><div><div class="fn">'+tkEsc(f.name)+'</div><div class="fm">'+tkEsc(f.msg)+'</div></div><span class="st '+(ok?'ok':'warn')+'">'+(ok?'읽음':(f.photo?'산출 중':'확인 필요'))+'</span>'+(f.photo&&TK_PHOTOS[f.photo]?'<button class="re" onclick="tkOpenPhoto(\''+f.photo+'\')">📷 산출 창 열기</button>':'')+'</div>'; }).join('')
+    +(TK.img?'<div style="margin-top:10px;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#F8FAFC;text-align:center"><img src="'+TK.img.url+'" alt="'+tkEsc(TK.img.name)+'" style="max-width:100%;max-height:380px;display:block;margin:0 auto"></div>':'');
+}
+function tkRender(){ try{ tkAutoMerge(); tkApplyDongs(); }catch(e){} try{ var lb=document.getElementById('tkLastBtn'); if(lb) lb.style.display=(window.TK_LAST&&!TK.groups.length&&!TK.files.length)?'':'none'; }catch(e){} tkRenderFiles(); tkRenderSel(); tkRenderTable(); tkRenderSend(); tkRenderHead(); }
+window.tkPick=tkPick; window.tkReadFiles=tkReadFiles; window.tkRender=tkRender; window.tkSend=tkSend;
+</script>
 </body>
 </html>
