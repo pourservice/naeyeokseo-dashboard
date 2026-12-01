@@ -972,6 +972,15 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
       #view-takeoff .tk-opt.on .ck{background:var(--c,var(--tk-blue));border-color:var(--c,var(--tk-blue))}
       #view-takeoff .tk-opt.dong{font-weight:700}
       #view-takeoff .tk-opt .x{font-size:11px;font-weight:700;color:var(--tk-blue);background:var(--tk-blue-50);border-radius:5px;padding:0 5px}
+      /* 선택 칸 4개를 가로로 (v9.11 초안 3차) */
+      #view-takeoff .tk-sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 0;border-top:1px dashed var(--tk-line)}
+      #view-takeoff .tk-scell{border:1px solid var(--tk-line);border-radius:10px;padding:8px 10px;background:#fff;min-width:0}
+      #view-takeoff .tk-scell .lb{font-size:11.5px;font-weight:700;color:#475569;margin-bottom:6px}
+      #view-takeoff .tk-scell .lb small{font-weight:500;color:#94A3B8;font-size:10.5px}
+      #view-takeoff .tk-scell .tk-opts{gap:4px}
+      #view-takeoff .tk-scell .tk-opt{font-size:11.5px;padding:4px 8px;gap:5px;border-radius:7px}
+      #view-takeoff .tk-scell .tk-opt .ck{width:12px;height:12px;font-size:8px}
+      @media (max-width:900px){ #view-takeoff .tk-sgrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
       #view-takeoff .tk-link{font:inherit;font-size:12px;font-weight:600;border:0;background:none;color:var(--tk-blue);cursor:pointer;padding:4px 6px}
       #view-takeoff .tk-tip{font-size:12px;color:var(--tk-sub);line-height:1.7;margin-top:10px;background:var(--tk-soft);border-radius:8px;padding:8px 12px}
       /* ③ 표 */
@@ -10080,11 +10089,9 @@ function tkRenderSel(){
       +'<button class="tk-link" onclick="tkAll(true)">전체</button><button class="tk-link" onclick="tkAll(false)">해제</button><button class="tk-link" onclick="tkMergeSame();tkSave();tkRender()" title="면적·둘레가 같은 동을 한 칸으로 — 내역서에서 동 수만큼 곱해요">같은 형끼리 묶기</button>'
     : '<span style="font-size:12.5px;color:#94A3B8">자료를 올리면 동이 자동으로 나와요</span>';
   var row=function(lb,sub,body){ return '<div class="tk-srow"><div class="lb">'+lb+(sub?'<small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
+  var cell=function(lb,sub,body){ return '<div class="tk-scell"><div class="lb">'+lb+(sub?' <small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
   host.innerHTML=row('빠른 선택','','<div class="tk-presets">'+presets+'</div>')
-    +row('경사지붕','지붕재',roof)
-    +row('평지붕','바닥',floor)
-    +row('옥탑','',tower)
-    +row('대피소','',shelter)
+    +'<div class="tk-sgrid">'+cell('경사지붕','지붕재',roof)+cell('평지붕','바닥',floor)+cell('옥탑','',tower)+cell('대피소','',shelter)+'</div>'
     +row('동',nOn+'개동 포함',dongs)
     +'<div class="tk-tip">💡 같은 줄에서 하나만 고를 수 있어요. 켜진 것을 다시 누르면 꺼져요 · 일부 <b>라인만</b> 셀 때는 아래 표 「라인」 칸에 적으면 내역서 동 이름 뒤에 붙어요 (예: 208동 1·2·3라인)</div>';
 }
