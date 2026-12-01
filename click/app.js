@@ -121,6 +121,34 @@ function buildRect() {
   }
   octx.putImageData(od, 0, 0);
   S.rect = { canvas: out, X0, Y0, r };
+  if (S.enh) S.enh.plan = null; // 펴진 도면이 바뀌면 진하게 그림도 다시
+}
+
+// ── 진하게 (흐린 청사진·그림자): 종이 바탕 밝기를 흐린 바탕으로 나눠 없애고 선만 진하게. 보기 전용 — 좌표·면적은 그대로
+const ENH_CURVE = [[0, 0], [0.6, 0.12], [0.88, 0.62], [0.97, 1], [1.5, 1]];
+function enhanceCanvas(src, w, h) {
+  const a = document.createElement('canvas'); a.width = w; a.height = h; const ag = a.getContext('2d'); ag.drawImage(src, 0, 0, w, h);
+  // 바탕: 1/24로 줄였다가 흐리게 다시 키움 (선은 사라지고 그림자·바램만 남음)
+  const sw = Math.max(8, Math.round(w / 24)), sh = Math.max(8, Math.round(h / 24));
+  const sm = document.createElement('canvas'); sm.width = sw; sm.height = sh; const smg = sm.getContext('2d'); smg.imageSmoothingQuality = 'high'; smg.drawImage(a, 0, 0, sw, sh);
+  const bg = document.createElement('canvas'); bg.width = w; bg.height = h; const bgg = bg.getContext('2d'); bgg.filter = 'blur(' + Math.max(2, Math.round(w / 400)) + 'px)'; bgg.imageSmoothingQuality = 'high'; bgg.drawImage(sm, 0, 0, w, h);
+  const id = ag.getImageData(0, 0, w, h), d = id.data, b = bgg.getImageData(0, 0, w, h).data;
+  const lut = new Uint8ClampedArray(1501); // t = 화소/바탕 (0~1.5)
+  for (let i = 0; i <= 1500; i++) { const t = i / 1000; let k = 1; while (k < ENH_CURVE.length - 1 && ENH_CURVE[k][0] < t) k++; const [x0, y0] = ENH_CURVE[k - 1], [x1, y1] = ENH_CURVE[k]; lut[i] = 255 * (y0 + (y1 - y0) * Math.min(1, Math.max(0, (t - x0) / (x1 - x0)))); }
+  for (let i = 0; i < d.length; i += 4) {
+    const L = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, B = b[i] * 0.3 + b[i + 1] * 0.59 + b[i + 2] * 0.11 + 1;
+    const v = lut[Math.min(1500, Math.round(L / B * 1000))]; d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ag.putImageData(id, 0, 0); return a;
+}
+function enhSrc(which) {
+  S.enh = S.enh || {};
+  if (which === 'photo') { if (!S.enh.photo || S.enh.photoOf !== S.img) { S.enh.photo = enhanceCanvas(S.img, S.img.naturalWidth, S.img.naturalHeight); S.enh.photoOf = S.img; } return S.enh.photo; }
+  if (!S.enh.plan) S.enh.plan = enhanceCanvas(S.rect.canvas, S.rect.canvas.width, S.rect.canvas.height); return S.enh.plan;
+}
+function toggleEnh() {
+  if (!S.img) return; S.enhOn = !S.enhOn; $('#btnEnh').classList.toggle('on', S.enhOn);
+  if (S.enhOn) { $('#btnEnh').textContent = '진하게 만드는 중…'; setTimeout(() => { try { draw(); } finally { $('#btnEnh').textContent = '진하게 (흐린 도면)'; } }, 20); } else draw();
 }
 
 // ── 보기
@@ -435,8 +463,8 @@ function draw() {
   ctx.clearRect(0, 0, r.width, r.height);
   if (!S.img) return;
   const c = S.cam[S.view];
-  if (S.view === 'photo') ctx.drawImage(S.img, c.x, c.y, S.img.naturalWidth * c.k, S.img.naturalHeight * c.k);
-  else if (S.rect) { const R = S.rect; ctx.imageSmoothingEnabled = c.k * R.r < 2; ctx.drawImage(R.canvas, R.X0 * c.k + c.x, R.Y0 * c.k + c.y, R.canvas.width * R.r * c.k, R.canvas.height * R.r * c.k); }
+  if (S.view === 'photo') ctx.drawImage(S.enhOn ? enhSrc('photo') : S.img, c.x, c.y, S.img.naturalWidth * c.k, S.img.naturalHeight * c.k);
+  else if (S.rect) { const R = S.rect; ctx.imageSmoothingEnabled = c.k * R.r < 2; ctx.drawImage(S.enhOn ? enhSrc('plan') : R.canvas,R.X0 * c.k + c.x, R.Y0 * c.k + c.y, R.canvas.width * R.r * c.k, R.canvas.height * R.r * c.k); }
   const alpha = +$('#alpha').value;
   if (S.H) {
     const order = ['outer', 'slab', 'roof_shingle', 'roof_metal', 'shelter', 'parapet', 'drain', 'deduct', 'tower'];
@@ -508,7 +536,7 @@ function exportCSV() {
 function exportPNG() { cv.toBlob(b => download(baseName() + '_산출.png', b, 'image/png')); }
 
 window.App = {
-  setView, fit, undo, delSel, saveJSON, exportCSV, exportPNG,
+  setView, fit, undo, delSel, saveJSON, exportCSV, exportPNG, toggleEnh,
   clearRefs() { S.pairs = []; S.scaleRef = null; S.checks = []; updateTransform(); setView('photo'); setTool('ref4'); },
   selectId(id) { S.sel = id; refresh(); },
   rename(id) { const s = S.shapes.find(x => x.id === id); const v = prompt('이름', s.name); if (v) { pushUndo(); s.name = v; refresh(); } },

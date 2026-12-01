@@ -97,6 +97,7 @@
 
   <h2>보기</h2>
   <div class="row"><button id="btnPlan" onclick="App.setView('plan')">펴진 도면</button><button id="btnPhoto" onclick="App.setView('photo')">원본 사진</button></div>
+  <button id="btnEnh" onclick="App.toggleEnh()" title="흐린 청사진·그림자 진 사진: 종이 바탕 밝기 차이를 지우고 선만 진하게 (보기만 바뀌고 면적·좌표는 그대로)">진하게 (흐린 도면)</button>
   <label><input type="checkbox" id="showLabels" checked> 면적 글자 표시</label>
   <label>투명도 <input type="range" id="alpha" min="0.05" max="0.8" step="0.05" value="0.35"></label>
   <button onclick="App.fit()">화면에 맞추기</button>
