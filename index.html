@@ -914,8 +914,14 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
       #view-takeoff .tk-step .n{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;background:var(--tk-soft);border:1px solid var(--tk-line);color:var(--tk-sub);flex-shrink:0}
       #view-takeoff .tk-step b{display:block;font-size:13px;color:var(--tk-ink)}
       #view-takeoff .tk-step span{font-size:11.5px}
-      #view-takeoff .tk-step.done .n{background:var(--tk-blue);border-color:var(--tk-blue);color:#fff}
-      #view-takeoff .tk-step.now{border-color:var(--tk-blue);box-shadow:0 0 0 3px var(--tk-blue-100)}
+      /* v9.11 초안 4차: 끝난 단계는 연한 초록 체크, 지금 단계만 파랑, 남은 단계는 회색 */
+      #view-takeoff .tk-step.done{background:#FAFAFA}
+      #view-takeoff .tk-step.done .n{background:#DCFCE7;border-color:#BBF7D0;color:#16A34A}
+      #view-takeoff .tk-step.done b{color:#475569}
+      #view-takeoff .tk-step.now{border-color:var(--tk-blue);box-shadow:0 0 0 3px var(--tk-blue-100);background:#fff}
+      #view-takeoff .tk-step.now .n{background:var(--tk-blue);border-color:var(--tk-blue);color:#fff}
+      #view-takeoff .tk-step.now b{color:var(--tk-blue)}
+      #view-takeoff .tk-dong-hint{flex-basis:100%;font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:6px 10px;margin-bottom:2px}
       /* 카드 */
       #view-takeoff .tk-card{background:#fff;border:1px solid var(--tk-line);border-radius:12px;margin-bottom:16px;overflow:hidden}
       #view-takeoff .tk-card-h{display:flex;align-items:center;gap:12px;padding:16px 22px;border-bottom:1px solid var(--tk-line)}
@@ -9919,7 +9925,8 @@ function tkSave(){ try{ localStorage.setItem('nf_takeoff_v1', JSON.stringify({fi
 function tkR2(x){ return Math.round((+x||0)*100)/100; }
 function tkEsc(s){ return (typeof esc0==='function')?esc0(s):String(s==null?'':s); }
 function tkBlankV(){ var v={}; TK_KEYS.forEach(function(k){ v[k]={A:0,L:0}; }); return v; }
-function tkNewGroup(name,src){ return {id:'g'+(TK.seq++), name:name||'', lines:'', on:true, src:src||'', v:tkBlankV()}; }
+/* v9.11 초안 4차: 자료에서 나온 동은 기본 '꺼짐' — 전체 동인지, 일부 동인지, 라인만인지 담당자가 직접 골라야 함 */
+function tkNewGroup(name,src,on){ return {id:'g'+(TK.seq++), name:name||'', lines:'', on:!!on, src:src||'', v:tkBlankV()}; }
 function tkGroupByName(name,src){ var n=String(name||'').replace(/\s/g,''); var g=TK.groups.find(function(x){ return String(x.name).replace(/\s/g,'')===n && n; }); if(!g){ g=tkNewGroup(name,src); TK.groups.push(g); } return g; }
 
 /* ---------- ① 자료 읽기 ---------- */
@@ -10025,7 +10032,7 @@ function tkMergeSame(){
     if(m){ m.name=m.name+', '+g.name; m.merged=(m.merged||1)+1; } else out.push(g); });
   TK.groups=out;
 }
-function tkAddRow(){ TK.groups.push(tkNewGroup('', '직접 입력')); tkSave(); tkRender(); }
+function tkAddRow(){ TK.groups.push(tkNewGroup('', '직접 입력', true)); tkSave(); tkRender(); }
 function tkClear(){ if(!confirm('물량산출 화면의 자료·동을 모두 지울까요? (내역서에는 영향 없음)')) return; TK.files=[]; TK.groups=[]; TK.img=null; tkSave(); tkRender(); }
 function tkDel(i){ TK.groups.splice(i,1); tkSave(); tkRender(); }
 function tkSet(i,k,f,v){ var g=TK.groups[i]; if(!g) return; if(k==='name'||k==='lines'){ g[k]=String(v); } else if(k==='on'){ g.on=!!v; } else { g.v[k][f]=tkR2(evalExpr(v)); } tkSave(); tkRenderTable(); tkRenderSend(); }
@@ -10056,6 +10063,7 @@ function tkBuildGroups(){
 }
 function tkCalc(work,A,L,roof){ var f=AREA_FORMULA[work]||{perim:0,mult:1}; var pm=(roof&&f.roofPerim!=null)?f.roofPerim:f.perim; var ml=(work==='drain')?1:(roof?(f.roofMult!=null?f.roofMult:(f.mult||1)):(f.mult||1)); return (A+L*num(pm))*num(ml||1); }
 function tkSend(){
+  if(TK.groups.length && !TK.groups.some(function(g){ return g.on; })){ alert('공사할 동을 아직 안 골랐어요.\n「무엇을 구할지 선택」의 동 줄에서 이번 공사에 들어가는 동만 켜 주세요.\n(일부 라인만이면 아래 표 「라인」 칸에 적어요)'); return; }
   var G=tkBuildGroups(); if(!G.length){ alert('보낼 값이 없어요.'); return; }
   var had=buildings.some(function(b){ return categories.some(function(c){ return areaEff(b,c.id)>0; }); });
   if(had && !confirm('지금 내역서 동별 입력에 값이 있어요.\n물량산출 값으로 같은 공종 칸을 덮어쓰고, 이번에 안 보내는 공종 칸은 비워요. 계속할까요?')) return;
@@ -10085,14 +10093,15 @@ function tkRenderSel(){
   var tower=[['dual','슬라브 옥탑 칸'],['auto','지붕재와 같은 옥탑 칸']].map(function(o){ return tkOpt(!!it.tower&&s.towerTo===o[0],o[1],"tkTowerPick('"+o[0]+"',this.checked)",'tower'); }).join('');
   var shelter=tkOpt(!!it.shelter,'평지붕 칸에 더하기',"tkSetSel('shelter',this.checked)",'shelter');
   var nOn=0; TK.groups.forEach(function(g){ if(g.on) nOn+=dongCount({name:g.name}); });
-  var dongs=TK.groups.length? TK.groups.map(function(g,i){ var dc=dongCount({name:g.name}); return tkOpt(g.on,tkEsc(g.name||('이름 없음 '+(i+1)))+(g.lines?' <span style="font-weight:500;color:#64748B">'+tkEsc(g.lines)+'</span>':'')+(dc>1?' <span class="x">×'+dc+'</span>':''),'tkSet('+i+",'on',0,this.checked);tkRender()",'base',' dong'); }).join('')
+  var dongHint=(TK.groups.length && !nOn)?'<div class="tk-dong-hint">⚠ <b>공사할 동을 골라 주세요.</b> 자료에 있는 동이 다 공사 대상은 아니에요 — 전체 동인지, 일부 동인지 켜고, 일부 <b>라인</b>만이면 아래 표 「라인」 칸에 적어요.</div>':'';
+  var dongs=dongHint+(TK.groups.length? TK.groups.map(function(g,i){ var dc=dongCount({name:g.name}); return tkOpt(g.on,tkEsc(g.name||('이름 없음 '+(i+1)))+(g.lines?' <span style="font-weight:500;color:#64748B">'+tkEsc(g.lines)+'</span>':'')+(dc>1?' <span class="x">×'+dc+'</span>':''),'tkSet('+i+",'on',0,this.checked);tkRender()",'base',' dong'); }).join('')
       +'<button class="tk-link" onclick="tkAll(true)">전체</button><button class="tk-link" onclick="tkAll(false)">해제</button><button class="tk-link" onclick="tkMergeSame();tkSave();tkRender()" title="면적·둘레가 같은 동을 한 칸으로 — 내역서에서 동 수만큼 곱해요">같은 형끼리 묶기</button>'
-    : '<span style="font-size:12.5px;color:#94A3B8">자료를 올리면 동이 자동으로 나와요</span>';
+    : '<span style="font-size:12.5px;color:#94A3B8">자료를 올리면 동이 나와요 — 공사할 동은 직접 켜 주세요</span>');
   var row=function(lb,sub,body){ return '<div class="tk-srow"><div class="lb">'+lb+(sub?'<small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
   var cell=function(lb,sub,body){ return '<div class="tk-scell"><div class="lb">'+lb+(sub?' <small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
   host.innerHTML=row('빠른 선택','','<div class="tk-presets">'+presets+'</div>')
     +'<div class="tk-sgrid">'+cell('경사지붕','지붕재',roof)+cell('평지붕','바닥',floor)+cell('옥탑','',tower)+cell('대피소','',shelter)+'</div>'
-    +row('동',nOn+'개동 포함',dongs)
+    +row('동',(TK.groups.length&&!nOn)?'아직 안 고름':nOn+'개동 포함',dongs)
     +'<div class="tk-tip">💡 같은 줄에서 하나만 고를 수 있어요. 켜진 것을 다시 누르면 꺼져요 · 일부 <b>라인만</b> 셀 때는 아래 표 「라인」 칸에 적으면 내역서 동 이름 뒤에 붙어요 (예: 208동 1·2·3라인)</div>';
 }
 function tkRenderTable(){
