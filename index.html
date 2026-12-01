@@ -939,6 +939,11 @@ body{padding-left:var(--sidebar-w);padding-top:var(--topbar-h);}
       #view-takeoff .tk-seg button{font:inherit;font-size:11px;font-weight:600;border:0;background:transparent;color:#64748B;border-radius:5px;padding:3px 8px;cursor:pointer}
       #view-takeoff .tk-seg button.on{background:#fff;color:var(--tk-blue);box-shadow:0 1px 2px rgba(15,23,42,.08)}
       #view-takeoff .tk-dt .ln{display:block;width:calc(100% - 20px);margin:6px 0 0 20px;font:inherit;font-size:12px;border:1px solid #BFDBFE;border-radius:7px;padding:5px 8px;background:#F8FBFF}
+      #view-takeoff .tk-dong-cnt{font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:7px 10px;margin-bottom:8px}
+      #view-takeoff .tk-dong-cnt .row{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+      #view-takeoff .tk-dong-cnt label{display:inline-flex;align-items:center;gap:6px;color:#334155;font-weight:600}
+      #view-takeoff .tk-dong-cnt input{width:64px;font:inherit;font-size:13px;font-weight:700;text-align:right;border:1px solid #FCD34D;border-radius:7px;padding:4px 6px;background:#fff}
+      #view-takeoff .tk-dong-cnt small{color:#64748B;font-weight:500}
       #view-takeoff .tk-dong-in{display:flex;align-items:center;gap:8px}
       #view-takeoff .tk-dong-in input{flex:1;max-width:420px;font:inherit;font-size:13px;border:1px solid var(--tk-line);border-radius:8px;padding:7px 10px}
       #view-takeoff .tk-dong-in input:focus{outline:2px solid var(--tk-blue-100);border-color:var(--tk-blue)}
@@ -10065,15 +10070,18 @@ function tkDel(i){ TK.groups.splice(i,1); tkSave(); tkRender(); }
 function tkSet(i,k,f,v){ var g=TK.groups[i]; if(!g) return; if(k==='name'||k==='lines'){ g[k]=String(v); } else if(k==='on'){ g.on=!!v; } else { g.v[k][f]=tkR2(evalExpr(v)); } tkSave(); tkRenderTable(); tkRenderSend(); }
 function tkAll(on){ TK.groups.forEach(function(g){ g.on=on; }); tkSave(); tkRender(); }
 /* v9.11 초안 7차: 「공사 동」 칸 — 자료를 올리면 자료의 동이 자동으로 채워짐. 빼고 싶은 동만 지우면 됨 */
-function tkDongNums(txt){ var out=[]; dongTokens(txt).forEach(function(t){ var m=String(t).match(/^\s*([A-Za-z]?\d+[A-Za-z]?|[A-Za-z])\s*동?\s*$/); out.push(m?m[1].toUpperCase():String(t).trim()); }); return out; }
+/* 쉼표마다 나눠 읽음 — 'B타입'처럼 번호 아닌 이름이 섞여도 나머지 동 번호는 그대로 */
+function tkDongNums(txt){ var out=[]; String(txt||'').split(/[,，\/]+/).forEach(function(p){ p=p.trim(); if(!p) return; tkDongNums1(p).forEach(function(x){ out.push(x); }); }); return out; }
+function tkNameKey(x){ return String(x||'').replace(/\s/g,'').toUpperCase(); }
+function tkDongNums1(txt){ var out=[]; dongTokens(txt).forEach(function(t){ var m=String(t).match(/^\s*([A-Za-z]?\d+[A-Za-z]?|[A-Za-z])\s*동?\s*$/); out.push(m?m[1].toUpperCase():String(t).trim()); }); return out; }
 function tkGroupNums(g){ var nm=String(g.name||''); var t=dongTokens(nm); if(t.length>1||/\d+\s*동|^\s*[A-Za-z]?\d+[A-Za-z]?\s*$/.test(nm)) return tkDongNums(nm); return []; }
 function tkAutoDongs(){ var all=[]; TK.groups.forEach(function(g){ if(g.manual) return; var nm=String(g.name||'').trim(); if(!nm) return; var t=dongTokens(nm); (t.length>1?t:[nm]).forEach(function(x){ x=String(x).trim(); all.push(/^\d+$/.test(x)?x+'동':x); }); });
   var key=function(x){ var m=String(x).match(/\d+/); return m?+m[0]:1e9; }; return all.filter(function(x,i){ return all.indexOf(x)===i; }).sort(function(a,b){ return key(a)-key(b)||String(a).localeCompare(String(b)); }).join(', '); }
 function tkDongMatch(){
-  var txt=String(TK.sel.dongs||''), typed=tkDongNums(txt), n=txt.trim()?dongCount({name:txt}):0, hit=[], miss=[], alias=false;
+  var txt=String(TK.sel.dongs||''), typed=tkDongNums(txt), n=typed.length, hit=[], miss=[], alias=false;
   var data=TK.groups.filter(function(g){ return !g.manual; }), numbered=data.filter(function(g){ return tkGroupNums(g).length; });
   if(data.length===1 && !tkGroupNums(data[0]).filter(function(x){ return typed.indexOf(x)>=0; }).length) alias=true;   /* 자료가 한 형뿐 → 적은 동 전부에 같은 값 */
-  else typed.forEach(function(x){ (numbered.some(function(g){ return tkGroupNums(g).indexOf(x)>=0; })?hit:miss).push(/^\d+$/.test(x)?x+'동':x); });
+  else typed.forEach(function(x){ var ok=numbered.some(function(g){ return tkGroupNums(g).indexOf(x)>=0; }) || data.some(function(g){ return !tkGroupNums(g).length && tkNameKey(g.name)===tkNameKey(x); }); (ok?hit:miss).push(/^\d+$/.test(x)?x+'동':x); });
   return {typed:typed, n:n, hit:hit, miss:alias?[]:miss, alias:alias};
 }
 function tkApplyDongs(){
@@ -10081,11 +10089,20 @@ function tkApplyDongs(){
   var dm=tkDongMatch(), has=String(TK.sel.dongs||'').trim();
   TK.groups.forEach(function(g){ g.as=''; if(g.manual) return; if(!has){ g.on=false; return; }
     if(dm.alias){ g.on=true; g.as=has; return; }
-    g.on=tkGroupNums(g).some(function(x){ return dm.typed.indexOf(x)>=0; }); });
+    var gn=tkGroupNums(g); g.on=gn.length?gn.some(function(x){ return dm.typed.indexOf(x)>=0; }):dm.typed.some(function(x){ return tkNameKey(x)===tkNameKey(g.name); }); });
 }
 function tkSetDongs(v){ TK.sel.dongs=String(v||''); TK.sel.dongsAuto=!TK.sel.dongs.trim(); tkSave(); tkRender(); }
 function tkScope(sc,on){ TK.sel.scope=on?sc:'all'; if(on&&sc==='tower') tkPreset('tower'); else if(sc==='tower'&&!on) tkPreset('all'); else { tkSave(); tkRender(); } }
 window.tkSetDongs=tkSetDongs; window.tkScope=tkScope;
+/* v9.11 초안 8차: 도면에 동 번호가 없는 형 → 「몇 개 동」을 적으면 1~N동으로 이름을 붙임 (내역서가 동 수만큼 곱함, 이름은 내역서에서 고칠 수 있음) */
+function tkNoNum(g){ return !g.manual && (g.label!=null || !tkGroupNums(g).length); }
+function tkRenumber(){
+  var maxN=0; TK.groups.forEach(function(g){ if(g.manual||g.label!=null) return; tkGroupNums(g).forEach(function(x){ var n=parseInt(x,10); if(n>maxN) maxN=n; }); });
+  var st=maxN+1;
+  TK.groups.forEach(function(g){ if(g.label==null) return; var c=Math.max(1,Math.round(+g.cnt||1)); g.name=c>1?(st+'~'+(st+c-1)+'동'):(st+'동'); st+=c; });
+}
+function tkSetCnt(i,v){ var g=TK.groups[i]; if(!g) return; var n=Math.round(+String(v).replace(/[^\d.]/g,'')); if(!(n>=1)) n=1; if(g.label==null) g.label=String(g.name||'').trim()||'동 이름 없음'; g.cnt=n; tkRenumber(); TK.sel.dongsAuto=true; tkSave(); tkRender(); }
+window.tkSetCnt=tkSetCnt;
 /* v9.11 초안 6차: 같은 평수(값이 0.5% 안으로 같은 동)는 자동으로 한 형으로 묶음. 「나누기」하면 그 형은 다시 안 묶음 */
 function tkAutoMerge(){ if(TK.sel.noMerge) return; var before=TK.groups.length; tkMergeSame(); return TK.groups.length!==before; }
 function tkSplit(i){ var g=TK.groups[i]; if(!g) return; var names=dongTokens(g.name); if(names.length<2){ return; }
@@ -10176,7 +10193,11 @@ function tkRenderSel(){
   }
   if(scope==='part') st+='<div class="tk-dong-hint" style="background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A">부분 공사 — 아래 표 「라인」 칸에 동마다 공사 라인을 적어요 (예: 1·2호 라인). 내역서 동 이름 뒤에 붙어요.</div>';
   var onN=0; TK.groups.forEach(function(g){ if(g.on) onN+=dongCount({name:g.as||g.name}); });
-  var dongs='<div class="tk-dong-in"><input type="text" id="tkDongs" value="'+tkEsc(s.dongs||'')+'" placeholder="자료를 올리면 자동으로 채워져요 — 빼는 동만 지우면 돼요" onchange="tkSetDongs(this.value)"><span class="n">'+(dtx?onN+'개동':'')+'</span></div>'
+  var noNum=[]; TK.groups.forEach(function(g,i){ if(tkNoNum(g)) noNum.push(i); });
+  var cntBox=noNum.length?'<div class="tk-dong-cnt"><b>도면에 동 번호가 없어요</b> — 몇 개 동인지 적어 주세요 (1~N동으로 이름이 붙고, 내역서에서 고칠 수 있어요)<div class="row">'
+      +noNum.map(function(i,k){ var g=TK.groups[i], lb=g.label!=null?g.label:(String(g.name||'').trim()||'동 이름 없음'); return '<label><span>'+tkEsc(noNum.length>1?(TK_TYPE_LETTERS[k]||'')+'형 · '+lb:lb)+'</span><input type="number" min="1" step="1" value="'+(g.cnt||'')+'" placeholder="?" onchange="tkSetCnt('+i+',this.value)">개동'+(g.label!=null?' <small>→ '+tkEsc(g.name)+'</small>':'')+'</label>'; }).join('')
+      +'</div></div>':'';
+  var dongs=cntBox+'<div class="tk-dong-in"><input type="text" id="tkDongs" value="'+tkEsc(s.dongs||'')+'" placeholder="자료를 올리면 자동으로 채워져요 — 빼는 동만 지우면 돼요" onchange="tkSetDongs(this.value)"><span class="n">'+(dtx?onN+'개동':'')+'</span></div>'
     +'<div class="tk-opts" style="margin-top:6px">'+scopeBtns+'</div>'+st;
   var row=function(lb,sub,body){ return '<div class="tk-srow"><div class="lb">'+lb+(sub?'<small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
   var cell=function(lb,sub,body){ return '<div class="tk-scell"><div class="lb">'+lb+(sub?' <small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
