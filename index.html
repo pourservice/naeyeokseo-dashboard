@@ -10080,6 +10080,10 @@ function tkAutoDongs(){ var all=[]; TK.groups.forEach(function(g){ if(g.manual) 
 function tkDongMatch(){
   var txt=String(TK.sel.dongs||''), typed=tkDongNums(txt), n=typed.length, hit=[], miss=[], alias=false;
   var data=TK.groups.filter(function(g){ return !g.manual; }), numbered=data.filter(function(g){ return tkGroupNums(g).length; });
+  /* v9.11 초안 9차: 「10개동」처럼 개수만 적어도 됨 — 형이 하나(또는 직접 입력 한 칸)면 1~N동으로 */
+  var cm=txt.match(/^\s*(?:전체\s*)?(\d+)\s*(?:개\s*동?)?\s*$/);   /* 「10개동」·「전체 10개동」·숫자만 「5」 */
+  if(cm){ var N=+cm[1], tot=0; data.forEach(function(g){ tot+=dongCount({name:g.name}); });
+    return {typed:[], n:N, hit:[], miss:[], cnt:N, alias:data.length<=1, multi:data.length>1, tot:tot}; }
   if(data.length===1 && !tkGroupNums(data[0]).filter(function(x){ return typed.indexOf(x)>=0; }).length) alias=true;   /* 자료가 한 형뿐 → 적은 동 전부에 같은 값 */
   else typed.forEach(function(x){ var ok=numbered.some(function(g){ return tkGroupNums(g).indexOf(x)>=0; }) || data.some(function(g){ return !tkGroupNums(g).length && tkNameKey(g.name)===tkNameKey(x); }); (ok?hit:miss).push(/^\d+$/.test(x)?x+'동':x); });
   return {typed:typed, n:n, hit:hit, miss:alias?[]:miss, alias:alias};
@@ -10087,6 +10091,11 @@ function tkDongMatch(){
 function tkApplyDongs(){
   if(TK.sel.dongsAuto!==false) TK.sel.dongs=tkAutoDongs();
   var dm=tkDongMatch(), has=String(TK.sel.dongs||'').trim();
+  if(dm.cnt){ var nm=dm.cnt>1?('1~'+dm.cnt+'동'):'1동', data=TK.groups.filter(function(g){ return !g.manual; }), man=TK.groups.filter(function(g){ return g.manual; });
+    TK.groups.forEach(function(g){ g.as=''; });
+    if(dm.alias){ if(data.length){ data[0].on=true; data[0].as=nm; } else if(man.length===1){ man[0].as=nm; } }
+    else data.forEach(function(g){ g.on=true; });   /* 형이 여러 개 — 자료 동 그대로 (아래에 동 수 차이 안내) */
+    return; }
   TK.groups.forEach(function(g){ g.as=''; if(g.manual) return; if(!has){ g.on=false; return; }
     if(dm.alias){ g.on=true; g.as=has; return; }
     var gn=tkGroupNums(g); g.on=gn.length?gn.some(function(x){ return dm.typed.indexOf(x)>=0; }):dm.typed.some(function(x){ return tkNameKey(x)===tkNameKey(g.name); }); });
@@ -10191,19 +10200,21 @@ function tkRenderSel(){
       +(dm.miss.length?' · <span style="color:#B45309">자료에 없는 동: '+dm.miss.map(tkEsc).join(', ')+'</span>':'')
       +(s.dongsAuto===false?' · <button class="tk-link" onclick="tkSetDongs(\'\')">자료 동으로 되돌리기</button>':'')+'</div>';
   }
+  if(dm.cnt&&!TK.groups.length) st+='<div class="tk-dong-st">'+dm.cnt+'개동 — 자료를 올리거나 「＋ 동 직접 추가」로 한 칸을 넣으면 '+(dm.cnt>1?'1~'+dm.cnt+'동':'1동')+'으로 동 수만큼 곱해요</div>';
+  if(dm.cnt&&dm.multi&&dm.cnt!==dm.tot) st+='<div class="tk-dong-hint">⚠ 칸에는 <b>'+dm.cnt+'개동</b>인데 자료는 <b>'+dm.tot+'개동</b>이에요. 형이 여러 개라 개수만으로는 어느 형인지 몰라요 — 동 번호로 적거나(칸 비우면 자료 동으로 채워짐) 노란 칸에 형마다 동 수를 적어 주세요.</div>';
   if(scope==='part') st+='<div class="tk-dong-hint" style="background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A">부분 공사 — 아래 표 「라인」 칸에 동마다 공사 라인을 적어요 (예: 1·2호 라인). 내역서 동 이름 뒤에 붙어요.</div>';
   var onN=0; TK.groups.forEach(function(g){ if(g.on) onN+=dongCount({name:g.as||g.name}); });
   var noNum=[]; TK.groups.forEach(function(g,i){ if(tkNoNum(g)) noNum.push(i); });
   var cntBox=noNum.length?'<div class="tk-dong-cnt"><b>도면에 동 번호가 없어요</b> — 몇 개 동인지 적어 주세요 (1~N동으로 이름이 붙고, 내역서에서 고칠 수 있어요)<div class="row">'
       +noNum.map(function(i,k){ var g=TK.groups[i], lb=g.label!=null?g.label:(String(g.name||'').trim()||'동 이름 없음'); return '<label><span>'+tkEsc(noNum.length>1?(TK_TYPE_LETTERS[k]||'')+'형 · '+lb:lb)+'</span><input type="number" min="1" step="1" value="'+(g.cnt||'')+'" placeholder="?" onchange="tkSetCnt('+i+',this.value)">개동'+(g.label!=null?' <small>→ '+tkEsc(g.name)+'</small>':'')+'</label>'; }).join('')
       +'</div></div>':'';
-  var dongs=cntBox+'<div class="tk-dong-in"><input type="text" id="tkDongs" value="'+tkEsc(s.dongs||'')+'" placeholder="자료를 올리면 자동으로 채워져요 — 빼는 동만 지우면 돼요" onchange="tkSetDongs(this.value)"><span class="n">'+(dtx?onN+'개동':'')+'</span></div>'
+  var dongs=cntBox+'<div class="tk-dong-in"><input type="text" id="tkDongs" value="'+tkEsc(s.dongs||'')+'" placeholder="자료를 올리면 자동으로 채워져요 — 빼는 동만 지우거나, 개수만 적어도 돼요 (예: 10)" onchange="tkSetDongs(this.value)"><span class="n">'+(dtx?(TK.groups.length?onN:dm.n)+'개동':'')+'</span></div>'
     +'<div class="tk-opts" style="margin-top:6px">'+scopeBtns+'</div>'+st;
   var row=function(lb,sub,body){ return '<div class="tk-srow"><div class="lb">'+lb+(sub?'<small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
   var cell=function(lb,sub,body){ return '<div class="tk-scell"><div class="lb">'+lb+(sub?' <small>'+sub+'</small>':'')+'</div><div class="tk-opts">'+body+'</div></div>'; };
   host.innerHTML=row('빠른 선택','','<div class="tk-presets">'+presets+'</div>')
     +'<div class="tk-sgrid">'+cell('경사지붕','지붕재',roof)+cell('평지붕','바닥',floor)+cell('옥탑','',tower)+cell('대피소','',shelter)+'</div>'
-    +'<div class="tk-srow"><div class="lb">공사 동<small>'+(dtx?onN+'개동':'자료 올리면 자동')+'</small></div><div style="min-width:0">'+dongs+'</div></div>'
+    +'<div class="tk-srow"><div class="lb">공사 동<small>'+(dtx?(TK.groups.length?onN:dm.n)+'개동':'자료 올리면 자동')+'</small></div><div style="min-width:0">'+dongs+'</div></div>'
     +'<div class="tk-tip">💡 같은 줄에서 하나만 고를 수 있어요. 켜진 것을 다시 누르면 꺼져요 · 일부 <b>라인만</b> 셀 때는 아래 표 「라인」 칸에 적으면 내역서 동 이름 뒤에 붙어요 (예: 208동 1·2·3라인)</div>';
 }
 function tkRenderTable(){
