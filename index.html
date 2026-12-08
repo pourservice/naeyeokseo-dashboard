@@ -1786,7 +1786,7 @@ let extras = [
   {n:"안전고리", s:"앙카작업(1~3개동)", u:"세대", q:0, p:850000, note:"", specOpts:['앙카작업(1~3개동)','앙카작업(4~7개동)','앙카작업(8개동이상)','앙카작업(옥탑)'], specPrices:{'앙카작업(1~3개동)':850000,'앙카작업(4~7개동)':140000,'앙카작업(8개동이상)':115000,'앙카작업(옥탑)':200000}, unitOpts:['개소','식','세대']},
   {n:"페이퍼팬벤트", s:"무타공", u:"개소", q:0, p:70000, note:"", specOpts:['타공','무타공'], specPrices:{'타공':120000,'무타공':70000}},
   {n:"배관방수트랩", s:"옥상배관방수트랩", u:"개소", q:0, p:20000, note:""},
-  {n:"부대시설(인상)", s:"캐노피", u:"개소", q:0, p:800000, note:"", nameOpts:['부대시설(기본)','부대시설(인상)'], specOpts:['캐노피','정자','경비실','관리동','어린이집'], variantPrices:{'부대시설(기본)':{'캐노피':700000,'정자':700000,'경비실':700000,'관리동':35000,'어린이집':35000},'부대시설(인상)':{'캐노피':800000,'정자':800000,'경비실':800000,'관리동':42500,'어린이집':42500}}},
+  {n:"부대시설(인상)", s:"캐노피", u:"개소", q:0, p:800000, note:"", nameOpts:['부대시설(기본)','부대시설(인상)'], specOpts:['캐노피','정자','경비실','관리동','어린이집'], variantPrices:{'부대시설(기본)':{'캐노피':700000,'정자':700000,'경비실':700000,'관리동':35000,'어린이집':35000},'부대시설(인상)':{'캐노피':800000,'정자':800000,'경비실':800000,'관리동':38000,'어린이집':42500}}},
   {n:"장비대", s:"스카이차(1톤4층)", u:"대", q:0, p:600000, note:"", specOpts:['스카이차(1톤4층)','스카이차(3.5톤7층)','스카이차(5톤13층)','스카이차(8톤16층)','스카이차(17톤17층)','스카이차(19톤20층)'], specPrices:{'스카이차(1톤4층)':600000,'스카이차(3.5톤7층)':600000,'스카이차(5톤13층)':700000,'스카이차(8톤16층)':900000,'스카이차(17톤17층)':1200000,'스카이차(19톤20층)':1800000}, unitOpts:['㎡','식','대']},
   {n:"폐기물 비용", s:"500㎡ 미만", u:"식", q:0, p:300000, note:"", preset:"waste"}
 ];
@@ -2041,6 +2041,8 @@ function buildLedgerCore(recipe, target, lab, kindHint){
   let specialAmt=Math.min(Math.ceil(specCoeff*lab.special), L);
   /* v8.7: 보통인부 금액이 특별인부보다 크면 안 됨 → 특별인부 계수를 0.001 단위로 올려서 노무비의 절반 이상을 특별인부로 (노무비 합계·실행가는 그대로) */
   if(L-specialAmt>specialAmt && lab.special>0){ specialQty=Math.ceil(((L/2)/lab.special)*1000-1e-9)/1000; specialAmt=Math.min(Math.ceil(+(specialQty*lab.special).toFixed(6)), L); }
+  /* v9.12: 노무비를 특별인부 7 : 보통인부 3으로 — 특별인부 계수를 0.001 단위로 맞춰 노무비의 70%(올림)를 특별인부로, 나머지는 보통인부 (노무비 합계·실행가·총액은 그대로) */
+  if(lab.special>0 && L>0){ specialQty=Math.ceil(((L*0.7)/lab.special)*1000-1e-9)/1000; specialAmt=Math.min(Math.ceil(+(specialQty*lab.special).toFixed(6)), L); }
   const normalAmt=L-specialAmt;
   const normalQty=lab.normal?normalAmt/lab.normal:0;
   const rows=[];
@@ -3660,7 +3662,7 @@ function getOcrWorker(){
   return __ocrWorkerPromise;
 }
 /* 빨강 글자만 남기고 확대한 흑백 dataURL 생성 */
-function ocrPreprocess(dataUrl){
+function ocrPreprocess(dataUrl, color){   /* v9.12: color='blue' → 네이버 지도 파란 면적 숫자(예: 113.9) */
   return new Promise(res=>{
     const img=new Image();
     img.onload=()=>{
@@ -3675,7 +3677,7 @@ function ocrPreprocess(dataUrl){
         ctx.drawImage(img,0,0,W,H);
         const id=ctx.getImageData(0,0,W,H), d=id.data;
         for(let i=0;i<d.length;i+=4){ const r=d[i],g=d[i+1],b=d[i+2];
-          const isRed=r>108 && (r-g)>40 && (r-b)>40; const v=isRed?0:255; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
+          const isRed=(color==='blue') ? (b>200 && r<110 && g<170 && (b-r)>120) : (r>108 && (r-g)>40 && (r-b)>40); const v=isRed?0:255; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
         ctx.putImageData(id,0,0);
         res(cv.toDataURL('image/png'));
       }catch(_){ res(dataUrl); }
@@ -3690,11 +3692,13 @@ async function satRunOcr(sig, srcDataUrl){
   try{ crossRenderResults(); }catch(_){}
   try{
     const worker=await getOcrWorker();
-    const pre=await ocrPreprocess(srcDataUrl);
-    const out=await worker.recognize(pre);
-    const txt=String((out&&out.data&&out.data.text)||'');
-    let nums=(txt.match(/\d[\d,]*\.\d{1,2}/g)||[]).map(s=>s.replace(/,/g,''));
-    nums=Array.from(new Set(nums)).filter(n=>{ const v=parseFloat(n); return v>=0.5 && v<=100000; });
+    const readNums=async color=>{ const pre=await ocrPreprocess(srcDataUrl, color);
+      const out=await worker.recognize(pre);
+      const txt=String((out&&out.data&&out.data.text)||'');
+      const ns=(txt.match(/\d[\d,]*\.\d{1,2}/g)||[]).map(s=>s.replace(/,/g,''));
+      return Array.from(new Set(ns)).filter(n=>{ const v=parseFloat(n); return v>=0.5 && v<=100000; }); };
+    let nums=await readNums('red');                    /* 카카오맵: 빨간 숫자 */
+    if(!nums.length) nums=await readNums('blue');      /* v9.12: 네이버 지도: 파란 숫자 */
     crossState.satOcr[sig]={status:'done', nums};
     if(nums.length===1){ if(!crossState.satArea) crossState.satArea={}; if(!crossState.satArea[sig]) crossState.satArea[sig]=nums[0]; }
     try{ crossRenderResults(); }catch(_){}
