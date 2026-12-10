@@ -6462,13 +6462,28 @@ window.renderQuote=renderQuote;
 (function(){
 
 /* ---------- 저장소: claude 미리보기(window.storage)나 일반 브라우저(localStorage) 모두 동작 ---------- */
+/* v9.13: 검토 카드 복사본은 기본 저장공간(약 5MB, 발행이력과 같이 씀) 대신 큰 저장공간(NF_MEDIA)에 보관 → '저장 공간이 부족합니다' 방지.
+   · 기본 저장공간에 카드가 남아 있으면 그쪽이 최신(예전 버전이 썼거나 큰 저장공간이 안 될 때 대신 쓴 것) → 먼저 읽고, 큰 저장공간에 저장되면 비움
+   · 저장이 끝나길 기다리지 않음 → 팀 공유 저장이 늦어지거나 막히지 않게 */
+const NF_BOARD='board:v3'; let nfBoardSeq=0;
+async function nfBoardGet(k){
+  try{ const s=localStorage.getItem(k); if(s!=null) return s; }catch(e){}
+  try{ const v=await Promise.race([NF_MEDIA.get(NF_BOARD), new Promise(r=>setTimeout(()=>r(null),3000))]); return typeof v==='string'?v:null; }catch(e){ return null; }
+}
+function nfBoardSet(k,v){
+  const seq=++nfBoardSeq;
+  NF_MEDIA.set(NF_BOARD,v).then(()=>{ if(seq===nfBoardSeq){ try{ localStorage.removeItem(k); }catch(_){} } })
+    .catch(()=>{ if(seq!==nfBoardSeq) return; try{ localStorage.setItem(k,v); }catch(e){ toast('저장 공간이 부족합니다 (파일은 링크로 올리세요)'); } });
+}
 const store = {
   async get(k){
     if (window.storage) { try{ const r=await window.storage.get(k); return r&&r.value!=null?r.value:null; }catch(e){ return null; } }
+    if(k===KEY) return nfBoardGet(k);
     try{ return localStorage.getItem(k); }catch(e){ return null; }
   },
   async set(k,v){
     if (window.storage) { try{ await window.storage.set(k,v); return; }catch(e){} }
+    if(k===KEY){ nfBoardSet(k,v); return; }
     try{ localStorage.setItem(k,v); }catch(e){ toast('저장 공간이 부족합니다 (파일은 링크로 올리세요)'); }
   }
 };
@@ -6502,6 +6517,7 @@ async function load(){
     const sv=localStorage.getItem('nf_app_ver');
     if(sv!==APP_VER){
       localStorage.removeItem('wp_dashboard:v3');   // 로컬 보드 비움 → 클라우드에서 다시 수신
+      NF_MEDIA.del(NF_BOARD).catch(()=>{});
       localStorage.removeItem('nf_deleted_ids');     // 옛 삭제표식(예시카드 s1~s4 등) 제거
       localStorage.removeItem('nf_sync_ts');
       localStorage.setItem('nf_app_ver', APP_VER);
@@ -6519,7 +6535,7 @@ async function load(){
   }
   lastAuthor=(await store.get(AKEY))||'';
   try{ const t=await store.get('wp_team'); if(t){ const a=JSON.parse(t); if(Array.isArray(a)&&a.length) TEAM=a; } }catch(e){}
-  await store.set(KEY, JSON.stringify(reviews));   // 로컬만 갱신(클라우드는 연결 후 동기화)
+  if(raw!=null) await store.set(KEY, JSON.stringify(reviews));   // 로컬만 갱신(클라우드는 연결 후 동기화)
 }
 function normalizeReviews(){
   if(!Array.isArray(reviews)) reviews=[];
@@ -6617,7 +6633,7 @@ const NF_FB_DEFAULT={
 function nfReadCfg(){ try{ const s=localStorage.getItem(FB_CFG_KEY); if(s) return JSON.parse(s); }catch(e){} return (NF_FB_DEFAULT&&NF_FB_DEFAULT.projectId)?NF_FB_DEFAULT:null; }
 /* ===== 자동 버전 갱신 — 새 버전이 배포되면 모든 PC가 옛 캐시를 버리고 최신본을 자동으로 받도록 =====
    (배포할 때마다 APP_VER를 올립니다. 최신본을 연 PC가 이 버전을 클라우드에 올리면, 옛 버전 PC는 감지 후 1회 새로고침) */
-const APP_VER='2026-11-26-sync46';
+const APP_VER='2026-12-10-sync47';
 function nfAutoUpdate(v){
   try{
     if(!v || String(v)<=APP_VER) return;                 // 내가 이미 최신이거나 더 새로움 → 무시
@@ -6863,7 +6879,9 @@ let nfEditGuardUntil=0;    /* 로컬에서 단가(nf_db)를 방금 수정한 뒤
 function nfMark(k){ try{ const m=nfTsMap(); m[k]=Date.now(); localStorage.setItem(NF_TS_KEY, JSON.stringify(m)); if(k==='nf_db'){ nfEditGuardUntil=Date.now()+15000; if(window.nfBootDone) window.nfDbLocalDirty=true; } }catch(e){} }
 function nfSetTs(k,t){ try{ const m=nfTsMap(); m[k]=+t||0; localStorage.setItem(NF_TS_KEY, JSON.stringify(m)); }catch(e){} }
 function nfLsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
-function nfLsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+/* v9.13: 저장공간이 꽉 차 이 PC에 못 적은 팀 공유본은 기억해 뒀다가, 올릴 때 합침 → 내 PC가 꽉 차도 남의 발행이력·최신 단가가 공유본에서 안 빠지게 */
+const nfMissed={};
+function nfLsSet(k,v,ts){ try{ localStorage.setItem(k,v); delete nfMissed[k]; return true; }catch(e){ nfMissed[k]={v:v,ts:+ts||0}; return false; } }
 
 function nfCollectStores(){
   const out={};
@@ -6871,8 +6889,10 @@ function nfCollectStores(){
     if(def.t==='arr'){
       let a; try{ a=JSON.parse(nfLsGet(def.k)||'[]'); }catch(e){ a=[]; }
       if(!Array.isArray(a)) a=[];
+      if(nfMissed[def.k]){ try{ a=nfMergeById(a, JSON.parse(nfMissed[def.k].v)); if(def.k==='nf_history'){ const dead=new Set(nfLocalDeletedHist()); a=nfSortHistory(a.filter(x=>!(x&&x.id!=null&&dead.has(String(x.id))))); } }catch(e){} }
       out[def.k]={ data:a };
     } else {
+      const ms=nfMissed[def.k]; if(ms && ms.ts>nfLocalTs(def.k)){ out[def.k]={ s:ms.v, t:ms.ts }; return; }
       const s=nfLsGet(def.k); if(s==null) return;
       out[def.k]={ s:s, t:nfLocalTs(def.k) };
     }
@@ -6928,7 +6948,7 @@ function nfApplyStores(remote){
   nfCloud._applying=true;
   try{
     const changes=nfComputeMerge(nfLsGet, nfLocalTs, remote);
-    changes.forEach(ch=>{ nfLsSet(ch.k, ch.value); if(ch.t==='cfg') nfSetTs(ch.k, ch.ts); nfRender(ch.k); });
+    changes.forEach(ch=>{ const ok=nfLsSet(ch.k, ch.value, ch.ts); if(ch.t==='cfg' && ok) nfSetTs(ch.k, ch.ts); nfRender(ch.k); });
   }catch(e){ console.error('[nfCloud] applyStores',e); }
   nfCloud._applying=false;
 }
